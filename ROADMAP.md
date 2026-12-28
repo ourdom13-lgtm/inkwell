@@ -53,7 +53,16 @@ language was not taken: the cream palette, DM Sans and the manuscript type stay 
 - Deleting a character takes their lines with them, so the tree never dangles
 - The graph scrolls sideways when a generation is wider than the phone
 
-## v1.2 — finish and ship
+## v1.2 — settings that do something (shipped)
+- **Writing**: text size (4 steps), line spacing (3), daily goal, auto-snapshot cadence
+  (off / 10 / 30 / 60 min), keep the screen awake, hide the toolbar while typing
+- **Appearance**: theme and a reduce-motion override (system / always / reduced)
+- **Your words**: back up the whole library to one file, restore from one, clear
+  snapshots, delete every book — the last two ask first
+- **About**: what's new, privacy, licences, share, open source, version from the build
+- A live line of the manuscript sits under the type settings, so they are not abstract
+
+## v1.3 — finish and ship
 - Print-ready PDF via Android's print framework
 - Scene breakdown inside a chapter (a chapter is rarely one scene)
 - Drag to reorder chapters and bible entries (up/down today)

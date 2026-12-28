@@ -364,6 +364,31 @@ class InkModel(app: Application) : AndroidViewModel(app) {
 
     fun setOptions(block: (Options) -> Options) = update { it.copy(options = block(it.options)) }
 
+    // ------------------------------------------------------------------- data
+
+    fun clearSnapshots() = update { ink ->
+        ink.copy(books = ink.books.map { it.copy(snapshots = emptyList()) })
+    }
+
+    fun deleteAllBooks() = update { ink ->
+        ink.copy(books = emptyList())
+    }
+
+    /** Everything, as text, for the writer to keep somewhere they trust. */
+    fun backupText(): String = com.inkwell.app.data.Backup.encode(_ink.value)
+
+    fun librarySummary(): String = com.inkwell.app.data.Backup.summarise(_ink.value)
+
+    /**
+     * Replaces the library with a backup. Returns false if the text is not a backup,
+     * so the caller can say so instead of silently wiping a writer's work.
+     */
+    fun restoreBackup(text: String): Boolean {
+        val ink = com.inkwell.app.data.Backup.decode(text) ?: return false
+        update { ink }
+        return true
+    }
+
     // ---------------------------------------------------------------- plumbing
 
     private fun mutateBook(bookId: String, touch: Boolean = true, block: (Book) -> Book) =

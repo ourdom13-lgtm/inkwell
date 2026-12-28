@@ -28,6 +28,13 @@ manuscript editor that saves on every keystroke.
 - **Relations**: a family tree. Generations are read off the parent lines; family
   elbows are solid, every other kind of relation is a dashed line coloured by kind.
 
+## Settings
+
+Text size and line spacing apply to the page and are previewed live; auto-snapshot,
+keep-awake and auto-hiding toolbar change writing behaviour; backups are one JSON file
+you can restore on another phone; reduce motion can override the system. Nothing in
+settings is decorative.
+
 ## Design notes
 
 - **Chapters, not documents.** The chapter is the unit a novel is written in.

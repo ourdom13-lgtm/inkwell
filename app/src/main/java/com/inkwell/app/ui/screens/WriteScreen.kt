@@ -54,7 +54,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -115,6 +117,12 @@ fun WriteScreen(
     val reduce = rememberReduceMotion()
     val density = LocalDensity.current
     val scroll = rememberScrollState()
+    val options = model.ink.value.options
+    // the title is one step up from the body, so both follow the same two settings
+    val bodySize = options.manuscriptSize
+    val bodyLine = options.manuscriptLineHeight
+    val titleSize = (bodySize * 1.36f).toInt()
+    val titleLine = (titleSize * options.lineSpacing.ratio).toInt()
 
     // Every keystroke goes to the model; it debounces the disk write and skips
     // updates that changed nothing.
@@ -125,14 +133,33 @@ fun WriteScreen(
     // A safety copy when opening a chapter that has not been snapshotted recently —
     // writers lose work to their own edits, not only to crashes.
     LaunchedEffect(chapter.id) {
-        val last = book.snapshots.filter { it.chapterId == chapter.id }.maxByOrNull { it.at }
-        if (last == null || System.currentTimeMillis() - last.at > SNAPSHOT_EVERY_MS) {
-            if (chapter.body.isNotBlank()) model.snapshot(book.id, chapter.id, manual = false)
+        val every = options.snapshotIntervalMs
+        if (every > 0) {
+            val last = book.snapshots.filter { it.chapterId == chapter.id }.maxByOrNull { it.at }
+            if (last == null || System.currentTimeMillis() - last.at > every) {
+                if (chapter.body.isNotBlank()) model.snapshot(book.id, chapter.id, manual = false)
+            }
+        }
+    }
+
+    // The screen stays lit while the page is open, if the writer asked for that.
+    val view = LocalView.current
+    DisposableEffect(options.keepAwake) {
+        view.keepScreenOn = options.keepAwake
+        onDispose { view.keepScreenOn = false }
+    }
+
+    // A toolbar that gets out of the way on its own, for writers who would rather not
+    // tap the margin every time a sentence starts.
+    LaunchedEffect(body.text) {
+        if (options.hideChromeOnType && body.text.isNotEmpty()) {
+            delay(2200)
+            showChrome = false
         }
     }
 
     // Leaving: flush the debounce and keep a copy of what is on screen.
-    androidx.compose.runtime.DisposableEffect(Unit) {
+    DisposableEffect(Unit) {
         onDispose {
             model.writeChapter(book.id, chapter.id, title, body.text)
             model.flush()
@@ -226,7 +253,7 @@ fun WriteScreen(
                 BasicTextField(
                     value = title,
                     onValueChange = { title = it },
-                    textStyle = manuscriptStyle(size = 26, lineHeight = 36),
+                    textStyle = manuscriptStyle(size = titleSize, lineHeight = titleLine),
                     cursorBrush = SolidColor(Sun),
                     keyboardOptions = KeyboardOptions(
                         capitalization = KeyboardCapitalization.Sentences,
@@ -237,7 +264,7 @@ fun WriteScreen(
                             if (title.isEmpty()) {
                                 Text(
                                     tr("Chapter title"),
-                                    style = manuscriptStyle(size = 26, lineHeight = 36).copy(
+                                    style = manuscriptStyle(size = titleSize, lineHeight = titleLine).copy(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .45f)
                                     )
                                 )
@@ -251,7 +278,7 @@ fun WriteScreen(
                 BasicTextField(
                     value = body,
                     onValueChange = { body = it },
-                    textStyle = manuscriptStyle(),
+                    textStyle = manuscriptStyle(size = bodySize, lineHeight = bodyLine),
                     cursorBrush = SolidColor(Sun),
                     keyboardOptions = KeyboardOptions(
                         capitalization = KeyboardCapitalization.Sentences,
@@ -262,7 +289,7 @@ fun WriteScreen(
                             if (body.text.isEmpty()) {
                                 Text(
                                     tr("Start writing…"),
-                                    style = manuscriptStyle().copy(
+                                    style = manuscriptStyle(size = bodySize, lineHeight = bodyLine).copy(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .45f)
                                     )
                                 )
@@ -341,4 +368,3 @@ fun WriteScreen(
     if (export) ExportSheet({ export = false }) { format -> export = false; onExport(format) }
 }
 
-private const val SNAPSHOT_EVERY_MS = 10 * 60 * 1000L

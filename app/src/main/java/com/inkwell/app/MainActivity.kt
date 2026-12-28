@@ -117,6 +117,44 @@ private fun Inkwell(model: InkModel, dirty: Boolean) {
             }
         }
     }
+    // Backups: one JSON file the writer keeps, and can read back on a new phone.
+    var pendingBackup by remember { mutableStateOf<String?>(null) }
+    val saveBackup = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument(mimeType = "application/json")
+    ) { uri ->
+        val text = pendingBackup
+        pendingBackup = null
+        if (uri != null && text != null) {
+            runCatching {
+                context.contentResolver.openOutputStream(uri)?.use { it.write(text.toByteArray()) }
+            }.onFailure {
+                android.widget.Toast.makeText(context, "Could not write the backup", android.widget.Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+    val openBackup = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            val text = runCatching {
+                context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+            }.getOrNull()
+            val ok = text != null && model.restoreBackup(text)
+            model.flush()
+            android.widget.Toast.makeText(
+                context,
+                if (ok) "Backup restored" else "That file is not an Inkwell backup",
+                android.widget.Toast.LENGTH_LONG
+            ).show()
+        }
+    }
+
+    val version = remember {
+        runCatching {
+            context.packageManager.getPackageInfo(context.packageName, 0).versionName
+        }.getOrNull() ?: "1.0.0"
+    }
+
     fun export(book: Book, format: String) {
         val bytes = when (format) {
             "md" -> model.exportText(book, markdown = true).toByteArray()
@@ -127,6 +165,14 @@ private fun Inkwell(model: InkModel, dirty: Boolean) {
         pendingExport = bytes
         createFile.launch(model.fileName(book, format))
     }
+
+    val motionOverride = when (ink.options.motion) {
+        com.inkwell.app.data.MotionPref.Reduced -> true
+        com.inkwell.app.data.MotionPref.Full -> false
+        com.inkwell.app.data.MotionPref.System -> null
+    }
+
+    CompositionLocalProvider(com.inkwell.app.ui.theme.LocalMotionOverride provides motionOverride) {
 
     // Screens move, they do not cross-fade. Navigation's default is a 700ms fade,
     // which has no direction and no weight — it is why the app felt static.
@@ -204,11 +250,23 @@ private fun Inkwell(model: InkModel, dirty: Boolean) {
         composable<SettingsRoute> {
             TrackSmoothness("settings")
             CompositionLocalProvider(LocalNoteMotion provides NoteMotion(shared, this)) {
-            SettingsScreen(ink.options, onBack = { nav.popBackStack() }) { block ->
-                model.setOptions(block)
-            }
+            SettingsScreen(
+                options = ink.options,
+                version = version,
+                librarySummary = model.librarySummary(),
+                onBack = { nav.popBackStack() },
+                onChange = { block -> model.setOptions(block) },
+                onBackup = {
+                    pendingBackup = model.backupText()
+                    saveBackup.launch("inkwell-backup.json")
+                },
+                onRestore = { openBackup.launch(arrayOf("application/json", "text/plain", "*/*")) },
+                onClearSnapshots = { model.clearSnapshots() },
+                onDeleteAll = { model.deleteAllBooks(); nav.popBackStack() }
+            )
             }
         }
         }
+    }
     }
 }

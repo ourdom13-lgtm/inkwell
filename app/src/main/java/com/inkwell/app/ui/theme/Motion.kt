@@ -12,6 +12,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -123,7 +124,12 @@ fun <T> reducedFade(): TweenSpec<T> = tween(durationMillis = 150, easing = ExpoO
  * movement.
  */
 @Composable
+/** Set from the writer's settings; null means follow the system. */
+val LocalMotionOverride = staticCompositionLocalOf<Boolean?> { null }
+
+@Composable
 fun rememberReduceMotion(): Boolean {
+    LocalMotionOverride.current?.let { return it }
     val resolver = LocalContext.current.contentResolver
     return remember(resolver) {
         Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f

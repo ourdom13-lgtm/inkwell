@@ -166,12 +166,43 @@ data class Book(
 enum class Appearance(val label: String) { System("System"), Light("Light"), Dark("Dark") }
 
 @Serializable
+enum class TextScale(val label: String, val size: Int) {
+    Small("Small", 22), Default("Default", 26), Large("Large", 29), Larger("Larger", 32)
+}
+
+@Serializable
+enum class LineSpacing(val label: String, val ratio: Float) {
+    Tight("Tight", 1.24f), Normal("Normal", 1.38f), Airy("Airy", 1.62f)
+}
+
+@Serializable
+enum class SnapshotCadence(val label: String, val minutes: Int) {
+    Off("Off", 0), Ten("10 min", 10), Thirty("30 min", 30), Sixty("60 min", 60)
+}
+
+@Serializable
+enum class MotionPref(val label: String) { System("System"), Full("Always"), Reduced("Reduced") }
+
+@Serializable
 data class Options(
     val appearance: Appearance = Appearance.System,
     val language: Language = Language.System,
     /** Words per day the writer is aiming for. */
-    val dailyGoal: Int = 500
-)
+    val dailyGoal: Int = 500,
+    // --- the page
+    val textScale: TextScale = TextScale.Default,
+    val lineSpacing: LineSpacing = LineSpacing.Normal,
+    // --- behaviour
+    val snapshots: SnapshotCadence = SnapshotCadence.Ten,
+    val keepAwake: Boolean = true,
+    val hideChromeOnType: Boolean = false,
+    val motion: MotionPref = MotionPref.System
+) {
+    /** The manuscript size, and the line height that goes with it. */
+    val manuscriptSize: Int get() = textScale.size
+    val manuscriptLineHeight: Int get() = (textScale.size * lineSpacing.ratio).toInt()
+    val snapshotIntervalMs: Long get() = snapshots.minutes * 60_000L
+}
 
 @Serializable
 data class Ink(

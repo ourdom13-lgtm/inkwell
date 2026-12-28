@@ -3,6 +3,7 @@ package com.inkwell.app.ui.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -1149,12 +1150,13 @@ private fun MapView(
 // ------------------------------------------------------------------ relations
 
 /**
- * The family tree. Rows are generations, worked out from the parent lines; everything
- * else is drawn as a dashed line between the two people, because a friend and a
- * sibling should not look like the same fact.
+ * The family tree, drawn like a person would draw it on paper: a face per person with
+ * their name and role underneath, and a line to everyone they are connected to, with
+ * the connection written on the line.
  *
- * The graph scrolls sideways once a generation has more people than the screen holds,
- * which is the one thing a fixed-width tree cannot do.
+ * Rows are generations, worked out from the parent lines, so a blood family reads top
+ * to bottom without the writer placing anything. Everything that is not a parent is a
+ * dashed line; the ones with a direction get an arrowhead.
  */
 @Composable
 private fun RelationsView(
@@ -1169,7 +1171,12 @@ private fun RelationsView(
     val edges = RelationLayout.edges(book)
     val ink = MaterialTheme.colorScheme.onSurface
     val byId = nodes.associateBy { it.character.id }
-    val perRow = nodes.groupBy { it.generation }.values.maxOfOrNull { it.size } ?: 1
+    val rows = nodes.groupBy { it.generation }
+    val perRow = rows.values.maxOfOrNull { it.size } ?: 1
+
+    val circle = 42.dp
+    val nodeWidth = 104.dp
+    val rowHeight = 128.dp
 
     LazyColumn(
         Modifier.fillMaxSize(),
@@ -1178,7 +1185,7 @@ private fun RelationsView(
         item {
             Text(
                 if (nodes.size < 2) "Two people and a line between them, and the tree draws itself."
-                else "Rows are generations. Dashed lines are everything that is not a parent.",
+                else "Rows are generations. Solid lines are family; the rest are dashed, and named.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -1189,86 +1196,146 @@ private fun RelationsView(
             item {
                 BoxWithConstraints(Modifier.fillMaxWidth()) {
                     val screenWidth = maxWidth
-                    // room for a name under each pin; the tree gets wider than the phone
-                    // rather than letting the pills collide
-                    val graphWidth = maxOf(screenWidth, (perRow * 116).dp)
-                    val graphHeight = (maxOf(nodes.groupBy { it.generation }.size, 2) * 104).dp
-                    Box(
-                        Modifier.horizontalScroll(rememberScrollState())
-                    ) {
+                    // a name needs room; the tree scrolls sideways before it crowds
+                    val graphWidth = maxOf(screenWidth, (perRow * 118).dp)
+                    val graphHeight = (rows.size.coerceAtLeast(1) * rowHeight.value).dp
+
+                    Box(Modifier.horizontalScroll(rememberScrollState())) {
                         Box(
                             Modifier.width(graphWidth).height(graphHeight)
                                 .clip(RoundedCornerShape(24.dp))
                                 .background(MaterialTheme.colorScheme.surfaceContainer)
                         ) {
-                            val pillWidth = 96.dp
-                            val pillHeight = 34.dp
+                            val radius = circle / 2
                             Canvas(Modifier.matchParentSize()) {
-                                val halfPillH = pillHeight.toPx() / 2
-                                // family first, underneath: elbows, like a drawn tree
+                                fun DrawScope.head(from: Offset, to: Offset, colour: Color, width: Float) {
+                                    val dx = to.x - from.x
+                                    val dy = to.y - from.y
+                                    val length = kotlin.math.sqrt(dx * dx + dy * dy)
+                                    if (length < 1f) return
+                                    val ux = dx / length
+                                    val uy = dy / length
+                                    val headSize = 8.dp.toPx()
+                                    val wing = 0.55f
+                                    drawLine(
+                                        colour,
+                                        to,
+                                        Offset(to.x - ux * headSize - uy * headSize * wing,
+                                            to.y - uy * headSize + ux * headSize * wing),
+                                        width
+                                    )
+                                    drawLine(
+                                        colour,
+                                        to,
+                                        Offset(to.x - ux * headSize + uy * headSize * wing,
+                                            to.y - uy * headSize - ux * headSize * wing),
+                                        width
+                                    )
+                                }
+
+                                // family: elbows, like a tree drawn by hand
                                 edges.filter { it.kind == RelKind.Parent }.forEach { relation ->
                                     val parent = byId[relation.fromId] ?: return@forEach
                                     val child = byId[relation.toId] ?: return@forEach
                                     val x1 = parent.x * size.width
-                                    val y1 = parent.y * size.height + halfPillH
+                                    val y1 = parent.y * size.height + radius.toPx()
                                     val x2 = child.x * size.width
-                                    val y2 = child.y * size.height - halfPillH
+                                    val y2 = child.y * size.height - radius.toPx()
                                     val midY = (y1 + y2) / 2f
-                                    val colour = ink.copy(alpha = .38f)
-                                    val stroke = 2.dp.toPx()
+                                    val colour = ink.copy(alpha = .4f)
+                                    val stroke = 1.8.dp.toPx()
                                     drawLine(colour, Offset(x1, y1), Offset(x1, midY), stroke)
                                     drawLine(colour, Offset(x1, midY), Offset(x2, midY), stroke)
                                     drawLine(colour, Offset(x2, midY), Offset(x2, y2), stroke)
+                                    head(Offset(x2, midY), Offset(x2, y2), colour, stroke)
                                 }
+
+                                // everything else: dashed, coloured by what it is
                                 edges.filter { it.kind != RelKind.Parent }.forEach { relation ->
                                     val a = byId[relation.fromId] ?: return@forEach
                                     val b = byId[relation.toId] ?: return@forEach
                                     val colour = when (relation.kind) {
-                                        RelKind.Married, RelKind.Lover, RelKind.Rival -> Heart.copy(alpha = .55f)
+                                        RelKind.Married, RelKind.Lover, RelKind.Rival -> Heart.copy(alpha = .6f)
                                         RelKind.Friend -> Sun
+                                        RelKind.Mentor -> ink.copy(alpha = .5f)
                                         else -> ink.copy(alpha = .3f)
                                     }
+                                    val from = Offset(a.x * size.width, a.y * size.height)
+                                    val to = Offset(b.x * size.width, b.y * size.height)
+                                    val stroke = 1.4.dp.toPx()
                                     drawLine(
-                                        color = colour,
-                                        start = Offset(a.x * size.width, a.y * size.height),
-                                        end = Offset(b.x * size.width, b.y * size.height),
-                                        strokeWidth = 1.5.dp.toPx(),
+                                        colour = colour, start = from, end = to, strokeWidth = stroke,
                                         pathEffect = PathEffect.dashPathEffect(
                                             floatArrayOf(6.dp.toPx(), 5.dp.toPx())
                                         )
                                     )
-                                }
-                                nodes.forEach { node ->
-                                    drawCircle(
-                                        color = ink,
-                                        radius = 2.5.dp.toPx(),
-                                        center = Offset(node.x * size.width, node.y * size.height)
-                                    )
+                                    if (relation.kind.directional) head(from, to, colour, stroke)
                                 }
                             }
-                            nodes.forEach { node ->
+
+                            // the connection written on the line, like the reference
+                            edges.forEach { relation ->
+                                val a = byId[relation.fromId] ?: return@forEach
+                                val b = byId[relation.toId] ?: return@forEach
+                                val midX = (a.x + b.x) / 2f
+                                val midY = (a.y + b.y) / 2f
                                 Box(
-                                    Modifier.width(pillWidth).height(pillHeight)
+                                    Modifier.width(96.dp)
                                         .offset(
-                                            x = graphWidth * node.x - pillWidth / 2,
-                                            y = graphHeight * node.y - pillHeight / 2
-                                        )
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(
-                                            if (node.character.minor)
-                                                MaterialTheme.colorScheme.surface
-                                            else Sun.copy(alpha = .9f)
-                                        )
-                                        .clickable { onPerson(node.character) }
-                                        .padding(horizontal = 8.dp),
+                                            x = graphWidth * midX - 48.dp,
+                                            y = graphHeight * midY - 9.dp
+                                        ),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
+                                        tr(relation.kind.label),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+
+                            // a face per person
+                            nodes.forEach { node ->
+                                Column(
+                                    Modifier.width(nodeWidth)
+                                        .offset(
+                                            x = graphWidth * node.x - nodeWidth / 2,
+                                            y = graphHeight * node.y - radius
+                                        )
+                                        .clickable { onPerson(node.character) },
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    Box(
+                                        Modifier.size(circle).clip(CircleShape)
+                                            .background(
+                                                if (node.character.minor) MaterialTheme.colorScheme.surface
+                                                else Sun.copy(alpha = .85f)
+                                            ),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            node.character.name.take(1).uppercase(),
+                                            style = MaterialTheme.typography.titleSmall,
+                                            color = Color(0xFF3B3524)
+                                        )
+                                    }
+                                    Spacer(Modifier.height(5.dp))
+                                    Text(
                                         node.character.name,
                                         style = MaterialTheme.typography.labelMedium,
-                                        color = Color(0xFF3B3524),
-                                        maxLines = 1, overflow = TextOverflow.Ellipsis
+                                        color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis
                                     )
+                                    if (node.character.role.isNotBlank()) {
+                                        Text(
+                                            node.character.role,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1, overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -1302,8 +1369,10 @@ private fun RelationsView(
                     .background(MaterialTheme.colorScheme.surfaceContainer)
                     .padding(horizontal = 14.dp, vertical = 12.dp)
             ) {
-                Text(tr(relation.kind.label), style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    tr(relation.kind.label), style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
                 Spacer(Modifier.height(4.dp))
                 Text(
                     "${from?.name ?: "?"}  →  ${to?.name ?: "?"}",

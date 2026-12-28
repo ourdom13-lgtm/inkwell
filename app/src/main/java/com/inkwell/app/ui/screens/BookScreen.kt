@@ -610,13 +610,6 @@ private fun tintColour(tint: Int, alpha: Float) = when (tint) {
     else -> MaterialTheme.colorScheme.onSurface.copy(alpha = .18f)
 }
 
-@Composable
-private fun tintColour(tint: Int, alpha: Float) = when (tint) {
-    1 -> Sun.copy(alpha = alpha)
-    2 -> Heart.copy(alpha = alpha)
-    else -> MaterialTheme.colorScheme.onSurface.copy(alpha = .18f)
-}
-
 /**
  * The bible: everyone and everything the book has to keep consistent. Sections rather
  * than tabs, because flicking between categories is the whole point of a bible.

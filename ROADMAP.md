@@ -19,7 +19,17 @@ Ordered by what stops a writer finishing a manuscript, not by what is fun to bui
 - **DOCX and EPUB export** written directly as zip+XML, with tests that unzip the
   output and check what readers require
 
-## v0.3 — shape
+## v0.3 — the front page (shipped)
+- **Overview tab**: the book opens on what it is about, where the work stands (words,
+  chapters done, read time) and a sun card that returns to the last chapter touched
+- Chapters folded into that overview rather than living behind their own tab
+- Colour labels on characters and places, drawn from the three colours we already had
+- Book-level synopsis, separate from each chapter's outline line
+
+Structure informed by reading how Fortelling organises a project. Their visual
+language was not taken: the cream palette, DM Sans and the manuscript type stay ours.
+
+## v0.3 next — shape
 - Beat templates (three-act, Save the Cat, Hero's journey) as optional scaffolds
 - Drag to reorder chapters (currently up/down), on the outline board
 - Scene breakdown inside a chapter (a chapter is rarely one scene)

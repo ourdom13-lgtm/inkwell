@@ -2,6 +2,8 @@ package com.inkwell.app.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -197,6 +199,48 @@ fun ExportSheet(onDismiss: () -> Unit, onPick: (String) -> Unit) {
     }
 }
 
+/** Three taps of colour, using only the colours this app already has. */
+@Composable
+fun TintPicker(selected: Int, onSelect: (Int) -> Unit) {
+    val colours = listOf(
+        0 to MaterialTheme.colorScheme.onSurface.copy(alpha = .22f),
+        1 to Sun,
+        2 to Heart
+    )
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            tr("Label"), style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        colours.forEach { (value, colour) ->
+            val on = value == selected
+            Box(
+                Modifier.size(if (on) 22.dp else 18.dp).clip(CircleShape).background(colour)
+                    .clickable { onSelect(value) }
+                    .then(
+                        if (on) Modifier.border(2.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
+                        else Modifier
+                    )
+            )
+        }
+    }
+}
+
+@Composable
+fun BookSynopsisSheet(
+    synopsis: String,
+    onDismiss: () -> Unit,
+    onSave: (String) -> Unit
+) {
+    var text by remember { mutableStateOf(synopsis) }
+    InkSheet(onDismiss) {
+        SheetTitle(tr("Synopsis"), onDismiss)
+        InkField(tr("What is this book about?"), text, { text = it }, singleLine = false)
+        Spacer(Modifier.height(22.dp))
+        PillButton(tr("Save"), { onSave(text) })
+    }
+}
+
 @Composable
 fun CharacterSheet(
     initial: Character?,
@@ -209,11 +253,14 @@ fun CharacterSheet(
     var role by remember { mutableStateOf(initial?.role ?: "") }
     var summary by remember { mutableStateOf(initial?.summary ?: "") }
     var notes by remember { mutableStateOf(initial?.notes ?: "") }
+    var tint by remember { mutableStateOf(initial?.tint ?: 0) }
     InkSheet(onDismiss) {
         SheetTitle(if (editing) tr("Character") else tr("New character"), onDismiss)
         InkField(tr("Name"), name, { name = it })
         Spacer(Modifier.height(14.dp))
         InkField(tr("Role"), role, { role = it }, placeholder = "Protagonist, antagonist, guide…")
+        Spacer(Modifier.height(14.dp))
+        TintPicker(tint, { tint = it })
         Spacer(Modifier.height(14.dp))
         InkField(tr("One line"), summary, { summary = it }, placeholder = "What you need to remember mid-chapter", singleLine = false)
         Spacer(Modifier.height(14.dp))
@@ -223,7 +270,8 @@ fun CharacterSheet(
             PillButton(tr("Save"), {
                 onSave(
                     (initial ?: Character()).copy(
-                        name = name.ifBlank { "Unnamed" }, role = role, summary = summary, notes = notes
+                        name = name.ifBlank { "Unnamed" }, role = role, summary = summary,
+                        notes = notes, tint = tint
                     )
                 )
             }, enabled = name.isNotBlank())
@@ -245,9 +293,12 @@ fun PlaceSheet(
     var name by remember { mutableStateOf(initial?.name ?: "") }
     var summary by remember { mutableStateOf(initial?.summary ?: "") }
     var notes by remember { mutableStateOf(initial?.notes ?: "") }
+    var tint by remember { mutableStateOf(initial?.tint ?: 0) }
     InkSheet(onDismiss) {
         SheetTitle(if (editing) tr("Place") else tr("New place"), onDismiss)
         InkField(tr("Name"), name, { name = it })
+        Spacer(Modifier.height(14.dp))
+        TintPicker(tint, { tint = it })
         Spacer(Modifier.height(14.dp))
         InkField(tr("One line"), summary, { summary = it }, singleLine = false)
         Spacer(Modifier.height(14.dp))
@@ -255,7 +306,11 @@ fun PlaceSheet(
         Spacer(Modifier.height(22.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             PillButton(tr("Save"), {
-                onSave((initial ?: Place()).copy(name = name.ifBlank { "Unnamed" }, summary = summary, notes = notes))
+                onSave(
+                    (initial ?: Place()).copy(
+                        name = name.ifBlank { "Unnamed" }, summary = summary, notes = notes, tint = tint
+                    )
+                )
             }, enabled = name.isNotBlank())
             if (onDelete != null) {
                 PillButton(tr("Delete"), onDelete, tint = MaterialTheme.colorScheme.error)

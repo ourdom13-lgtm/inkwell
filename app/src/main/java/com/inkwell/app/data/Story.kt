@@ -54,7 +54,9 @@ data class Character(
     val name: String = "",
     val role: String = "",
     val summary: String = "",
-    val notes: String = ""
+    val notes: String = "",
+    /** 0 none, 1 sun, 2 heart — colour-coding with the colours we already own. */
+    val tint: Int = 0
 )
 
 @Serializable
@@ -62,7 +64,8 @@ data class Place(
     val id: String = newId(),
     val name: String = "",
     val summary: String = "",
-    val notes: String = ""
+    val notes: String = "",
+    val tint: Int = 0
 )
 
 @Serializable
@@ -77,12 +80,20 @@ data class Book(
     val chapters: List<Chapter> = emptyList(),
     val snapshots: List<Snapshot> = emptyList(),
     val characters: List<Character> = emptyList(),
-    val places: List<Place> = emptyList()
+    val places: List<Place> = emptyList(),
+    /** What the whole book is about, in the writer's own words. */
+    val synopsis: String = ""
 ) {
     val words: Int get() = chapters.sumOf { it.words }
     val sorted: List<Chapter> get() = chapters.sortedBy { it.order }
     fun chapter(id: String): Chapter? = chapters.firstOrNull { it.id == id }
     val done: Int get() = chapters.count { it.status == Status.Done }
+
+    /** The chapter the writer touched last — the one "continue" should open. */
+    val lastTouched: Chapter? get() = chapters.maxByOrNull { it.updated }
+
+    /** Silent reading of 240 words a minute, rounded up, in minutes. */
+    val readingMinutes: Int get() = ((words + 239) / 240)
     val progress: Float get() = if (goal <= 0) 0f else (words.toFloat() / goal).coerceIn(0f, 1f)
 }
 
@@ -182,6 +193,8 @@ fun demoInk(): Ink = Ink(
                     status = Status.Draft
                 )
             ),
+            synopsis = "A flower seller takes a borrowed bus to Angkor and comes back " +
+                "with a story her mother will not believe.",
             characters = listOf(
                 Character(
                     name = "Sopheak", role = "Protagonist",

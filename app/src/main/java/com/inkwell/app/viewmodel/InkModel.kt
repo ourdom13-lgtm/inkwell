@@ -165,6 +165,18 @@ class InkModel(app: Application) : AndroidViewModel(app) {
         book.copy(places = book.places.filterNot { it.id == id })
     }
 
+    fun setBookSynopsis(bookId: String, synopsis: String) = mutateBook(bookId) { book ->
+        book.copy(synopsis = synopsis)
+    }
+
+    fun setCharacterTint(bookId: String, id: String, tint: Int) = mutateBook(bookId) { book ->
+        book.copy(characters = book.characters.map { if (it.id == id) it.copy(tint = tint) else it })
+    }
+
+    fun setPlaceTint(bookId: String, id: String, tint: Int) = mutateBook(bookId) { book ->
+        book.copy(places = book.places.map { if (it.id == id) it.copy(tint = tint) else it })
+    }
+
     // ------------------------------------------------------------- structure
 
     fun setSynopsis(bookId: String, chapterId: String, synopsis: String) = mutateBook(bookId) { book ->

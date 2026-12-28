@@ -43,6 +43,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.inkwell.app.data.Book
@@ -52,6 +53,7 @@ import com.inkwell.app.data.Place
 import com.inkwell.app.data.Status
 import com.inkwell.app.data.grouped
 import com.inkwell.app.data.tr
+import com.inkwell.app.ui.components.BookSynopsisSheet
 import com.inkwell.app.ui.components.CharacterSheet
 import com.inkwell.app.ui.components.CircleAction
 import com.inkwell.app.ui.components.ConfirmSheet
@@ -69,6 +71,7 @@ import com.inkwell.app.ui.components.SynopsisSheet
 import com.inkwell.app.ui.components.WordBar
 import com.inkwell.app.ui.components.WordLine
 import com.inkwell.app.ui.components.pageMargin
+import com.inkwell.app.ui.theme.Heart
 import com.inkwell.app.ui.theme.Sun
 import com.inkwell.app.ui.theme.noteKey
 import com.inkwell.app.ui.theme.noteSharedBounds
@@ -76,7 +79,7 @@ import com.inkwell.app.ui.theme.pressScale
 import com.inkwell.app.viewmodel.InkModel
 
 private enum class Tab(val label: String) {
-    Chapters("Chapters"), Outline("Outline"), Cast("Characters"), Places("Places")
+    Overview("Overview"), Outline("Outline"), Cast("Characters"), Places("Places")
 }
 
 @Composable
@@ -88,7 +91,8 @@ fun BookScreen(
     onExport: (format: String) -> Unit
 ) {
     val margin = pageMargin()
-    var tab by remember { mutableStateOf(Tab.Chapters) }
+    var tab by remember { mutableStateOf(Tab.Overview) }
+    var editSynopsis by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
     var rename by remember { mutableStateOf(false) }
     var goal by remember { mutableStateOf(false) }
@@ -184,10 +188,11 @@ fun BookScreen(
         }
 
         when (tab) {
-            Tab.Chapters -> ChapterList(
+            Tab.Overview -> OverviewList(
                 model, book, margin, onOpenChapter,
                 onRename = { renameChapter = it },
-                onDelete = { confirmDeleteChapter = it }
+                onDelete = { confirmDeleteChapter = it },
+                onEditSynopsis = { editSynopsis = true }
             )
             Tab.Outline -> OutlineList(
                 model, book, margin,
@@ -207,6 +212,9 @@ fun BookScreen(
         }
     }
 
+    if (editSynopsis) {
+        BookSynopsisSheet(book.synopsis, { editSynopsis = false }) { model.setBookSynopsis(book.id, it); editSynopsis = false }
+    }
     if (rename) RenameBookSheet(book, { rename = false }) { title, author ->
         model.renameBook(book.id, title, author); rename = false
     }
@@ -291,21 +299,113 @@ fun BookScreen(
     }
 }
 
-// ------------------------------------------------------------------- chapters
+// ------------------------------------------------------------------- overview
 
+/**
+ * The project's front page: what the book is about, where the work stands, and the
+ * way back into it. Chapter rows live here rather than behind their own tab, because
+ * opening a chapter is the one thing a writer does constantly.
+ */
 @Composable
-private fun ChapterList(
+private fun OverviewList(
     model: InkModel,
     book: Book,
     margin: androidx.compose.ui.unit.Dp,
     onOpen: (Chapter) -> Unit,
     onRename: (Chapter) -> Unit,
-    onDelete: (Chapter) -> Unit
+    onDelete: (Chapter) -> Unit,
+    onEditSynopsis: () -> Unit
 ) {
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = margin, end = margin, top = 10.dp, bottom = 40.dp)
     ) {
+        // what the book is about
+        item {
+            Column(
+                Modifier.fillMaxWidth()
+                    .clip(RoundedCornerShape(20.dp))
+                    .clickable { onEditSynopsis() }
+                    .background(MaterialTheme.colorScheme.surfaceContainer)
+                    .padding(16.dp)
+            ) {
+                Text(
+                    tr("Synopsis").uppercase(),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(7.dp))
+                Text(
+                    book.synopsis.ifBlank { tr("What is this book about?") },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (book.synopsis.isBlank())
+                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .6f)
+                    else MaterialTheme.colorScheme.onSurface
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+        }
+
+        // where the work stands
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                StatTile(book.words.grouped(), tr("words"), Modifier.weight(1f))
+                StatTile("${book.done}/${book.chapters.size}", tr("done"), Modifier.weight(1f))
+                StatTile("${book.readingMinutes}", "${tr("Read time").take(4)} ${tr("min")}", Modifier.weight(1f))
+            }
+            Spacer(Modifier.height(14.dp))
+        }
+
+        // the way back in
+        book.lastTouched?.let { chapter ->
+            item {
+                val source = remember { MutableInteractionSource() }
+                Column(
+                    Modifier.fillMaxWidth()
+                        .clip(RoundedCornerShape(20.dp))
+                        .pressScale(source, pressed = .985f)
+                        .clickable(source, indication = null) { onOpen(chapter) }
+                        .background(Sun)
+                        .padding(16.dp)
+                ) {
+                    Text(
+                        tr("Continue writing").uppercase(),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color(0xFF3B3524).copy(alpha = .75f)
+                    )
+                    Spacer(Modifier.height(7.dp))
+                    Text(
+                        chapter.title.ifBlank { tr("Untitled chapter") },
+                        style = MaterialTheme.typography.titleSmall,
+                        color = Color(0xFF3B3524), maxLines = 1, overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(Modifier.height(5.dp))
+                    Text(
+                        "${chapter.words.grouped()} ${tr("words")}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color(0xFF3B3524).copy(alpha = .7f)
+                    )
+                }
+                Spacer(Modifier.height(18.dp))
+            }
+        }
+
+        item {
+            Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    tr("Chapters").uppercase(),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.weight(1f))
+                Text(
+                    "${book.chapters.size}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
         itemsIndexed(book.sorted, key = { _, c -> c.id }) { index, chapter ->
             ChapterRow(
                 chapter = chapter, index = index,
@@ -322,6 +422,23 @@ private fun ChapterList(
             Spacer(Modifier.height(4.dp))
             PillButton(tr("New chapter"), { model.addChapter(book.id)?.let(onOpen) }, Icons.Rounded.Add)
         }
+    }
+}
+
+@Composable
+private fun StatTile(value: String, caption: String, modifier: Modifier = Modifier) {
+    Column(
+        modifier.clip(RoundedCornerShape(20.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .padding(vertical = 14.dp, horizontal = 12.dp)
+    ) {
+        Text(value, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Spacer(Modifier.height(3.dp))
+        Text(
+            caption, style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 
@@ -513,6 +630,13 @@ private fun StatusChip(status: Status) {
     }
 }
 
+@Composable
+private fun tintColour(tint: Int, alpha: Float) = when (tint) {
+    1 -> Sun.copy(alpha = alpha)
+    2 -> Heart.copy(alpha = alpha)
+    else -> MaterialTheme.colorScheme.onSurface.copy(alpha = .18f)
+}
+
 // ---------------------------------------------------------- people and places
 
 @Composable
@@ -545,7 +669,7 @@ private fun CharacterList(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
-                        Modifier.size(34.dp).clip(CircleShape).background(Sun.copy(alpha = .55f)),
+                        Modifier.size(34.dp).clip(CircleShape).background(tintColour(person.tint, .55f)),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
@@ -601,7 +725,11 @@ private fun PlaceList(
                     .background(MaterialTheme.colorScheme.surfaceContainer)
                     .padding(16.dp)
             ) {
-                Text(place.name, style = MaterialTheme.typography.titleSmall)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(7.dp).clip(CircleShape).background(tintColour(place.tint, 1f)))
+                    Spacer(Modifier.size(8.dp))
+                    Text(place.name, style = MaterialTheme.typography.titleSmall)
+                }
                 if (place.summary.isNotBlank()) {
                     Spacer(Modifier.height(6.dp))
                     Text(

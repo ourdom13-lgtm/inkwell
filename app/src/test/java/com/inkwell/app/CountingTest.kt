@@ -1,5 +1,6 @@
 package com.inkwell.app
 
+import com.inkwell.app.data.Book
 import com.inkwell.app.data.Chapter
 import com.inkwell.app.data.countWords
 import com.inkwell.app.data.grouped
@@ -45,5 +46,18 @@ class CountingTest {
         assertEquals("999", 999.grouped())
         assertEquals("1,000", 1000.grouped())
         assertEquals("24,180", 24180.grouped())
+    }
+
+    @Test
+    fun frontPageNumbersRoundUpAndPointAtTheLastChapter() {
+        val early = Chapter(title = "One", body = "a b c", updated = 1_000L)
+        val late = Chapter(title = "Two", body = "d e f", updated = 5_000L)
+        val book = Book(title = "T", chapters = listOf(early, late))
+        assertEquals("Two", book.lastTouched?.title)
+        // six words is not zero minutes
+        assertEquals(1, book.readingMinutes)
+        // 480 words at 240 a minute is exactly two
+        val page = Book(title = "P", chapters = listOf(Chapter(body = (1..480).joinToString(" "))))
+        assertEquals(2, page.readingMinutes)
     }
 }

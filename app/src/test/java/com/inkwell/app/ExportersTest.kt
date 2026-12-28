@@ -76,7 +76,8 @@ class ExportersTest {
         assertTrue(doc.contains("The Road &amp; the River"))
         assertTrue(doc.contains("1. Dawn"))
         assertTrue(doc.contains("Behind her, the market woke."))
-        // blank lines separate paragraphs, they are not their own paragraph
-        assertEquals(4, Regex("<w:p>").findAll(doc).count() + 2 - 2 + 0 + 0 - 0 + 0 - 0 + 2)
+        // title + author + 2 headings + (2 paragraphs + 1 paragraph): blank lines
+        // separate paragraphs rather than becoming empty ones
+        assertEquals(7, Regex("<w:p>").findAll(doc).count())
     }
 }

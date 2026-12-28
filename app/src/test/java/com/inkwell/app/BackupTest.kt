@@ -86,10 +86,9 @@ class BackupTest {
 
     @Test
     fun theSummarySaysWhatTheWriterHas() {
-        assertEquals(
-            "1 book · 2 chapters · 7 words",
-            Backup.summarise(library())
-        )
+        // four English words plus the Khmer cluster (three words, not one) in chapter
+        // one, and two in chapter two
+        assertEquals("1 book · 2 chapters · 9 words", Backup.summarise(library()))
         assertTrue(Backup.summarise(Ink()).startsWith("0 books"))
     }
 

@@ -10,22 +10,26 @@ Ordered by what stops a writer finishing a manuscript, not by what is fun to bui
 - Export book/chapter as `.txt` or `.md`
 - Khmer + English, light/dark/system
 
-## v0.2 — the writer's memory
-- **Characters and places**: cards with name, role, one line, notes; open them from
-  the editor without leaving the chapter
-- **Timeline of scenes** per chapter (what happens, in what order)
-- Find & replace across a book (writers rename characters constantly)
-- Search inside the library
+## v0.2 — shipped
+- **Characters and places**: name, role, one line to read mid-chapter, longer notes;
+  reachable from a tab in the book *and* from the writing screen
+- **Outline**: a synopsis per chapter, draft/revised/done status, reorder
+- **Find & replace** across a book, case optional, with a snapshot of every chapter it
+  changes before it changes it
+- **DOCX and EPUB export** written directly as zip+XML, with tests that unzip the
+  output and check what readers require
 
 ## v0.3 — shape
-- **Outline board**: chapters as cards, one-line synopsis each, drag to reorder
 - Beat templates (three-act, Save the Cat, Hero's journey) as optional scaffolds
-- Chapter status: draft / revised / done
+- Drag to reorder chapters (currently up/down), on the outline board
+- Scene breakdown inside a chapter (a chapter is rarely one scene)
+- Search inside the library and inside a book's text
 
 ## v0.4 — finish and ship
-- **DOCX and EPUB export**, with chapter headings and a title page
 - Print-ready PDF via Android's print framework
 - Front matter: title page, dedication, copyright
+- Cover image per book
+- Typesetting options: measure width, line spacing, paragraph style, justified text
 
 ## v0.5 — habit
 - Writing sprints (timer + words in the sprint)

@@ -3,6 +3,8 @@ package com.inkwell.app.ui.screens
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -71,6 +73,9 @@ import com.inkwell.app.ui.components.WordBar
 import com.inkwell.app.ui.components.manuscriptStyle
 import com.inkwell.app.ui.theme.Sun
 import com.inkwell.app.ui.theme.calmFade
+import com.inkwell.app.ui.theme.calmTravel
+import com.inkwell.app.ui.theme.noteKey
+import com.inkwell.app.ui.theme.noteSharedBounds
 import com.inkwell.app.ui.theme.rememberReduceMotion
 import com.inkwell.app.viewmodel.InkModel
 import kotlinx.coroutines.delay
@@ -134,13 +139,22 @@ fun WriteScreen(
     val words = countWords(body.text)
     val sessionWords = (words - sessionStart).coerceAtLeast(0)
 
-    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    // The page grows out of the chapter row it was opened from.
+    Box(
+        Modifier.fillMaxSize()
+            .noteSharedBounds(noteKey(chapter.id))
+            .background(MaterialTheme.colorScheme.background)
+    ) {
 
         Column(
             Modifier.fillMaxSize()
                 .statusBarsPadding().navigationBarsPadding().imePadding()
         ) {
-            AnimatedVisibility(visible = showChrome, enter = fadeIn(calmFade()), exit = fadeOut(calmFade())) {
+            AnimatedVisibility(
+                visible = showChrome,
+                enter = fadeIn(calmFade()) + slideInVertically(calmTravel()) { -it / 3 },
+                exit = fadeOut(calmFade()) + slideOutVertically(calmFade()) { -it / 3 }
+            ) {
                 Row(
                     Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically

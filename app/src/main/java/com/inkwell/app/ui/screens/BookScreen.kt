@@ -58,6 +58,8 @@ import com.inkwell.app.ui.components.WordBar
 import com.inkwell.app.ui.components.WordLine
 import com.inkwell.app.ui.components.pageMargin
 import com.inkwell.app.ui.theme.Sun
+import com.inkwell.app.ui.theme.noteKey
+import com.inkwell.app.ui.theme.noteSharedBounds
 import com.inkwell.app.ui.theme.pressScale
 import com.inkwell.app.viewmodel.InkModel
 
@@ -236,6 +238,8 @@ private fun ChapterRow(
     var menu by remember { mutableStateOf(false) }
     Row(
         Modifier.fillMaxWidth()
+            // The same key the writing page claims, so the row becomes the page.
+            .noteSharedBounds(noteKey(chapter.id))
             .clip(RoundedCornerShape(20.dp))
             .pressScale(source, pressed = .985f)
             .clickable(source, indication = null) { onOpen() }

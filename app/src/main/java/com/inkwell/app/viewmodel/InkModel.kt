@@ -7,6 +7,7 @@ import com.inkwell.app.data.Book
 import com.inkwell.app.data.Character
 import com.inkwell.app.data.Event
 import com.inkwell.app.data.Prop
+import com.inkwell.app.data.Relation
 import com.inkwell.app.data.Theme
 import com.inkwell.app.data.Place
 import com.inkwell.app.data.Status
@@ -153,7 +154,11 @@ class InkModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun deleteCharacter(bookId: String, id: String) = mutateBook(bookId) { book ->
-        book.copy(characters = book.characters.filterNot { it.id == id })
+        book.copy(
+            characters = book.characters.filterNot { it.id == id },
+            // a line to someone who is gone is a dangling line
+            relations = book.relations.filterNot { it.fromId == id || it.toId == id }
+        )
     }
 
     fun savePlace(bookId: String, place: Place) = mutateBook(bookId) { book ->
@@ -196,6 +201,29 @@ class InkModel(app: Application) : AndroidViewModel(app) {
 
     fun deleteTheme(bookId: String, id: String) = mutateBook(bookId) { book ->
         book.copy(themes = book.themes.filterNot { it.id == id })
+    }
+
+    // --------------------------------------------------------------- relations
+
+    fun saveRelation(bookId: String, relation: Relation) = mutateBook(bookId) { book ->
+        if (relation.fromId.isEmpty() || relation.toId.isEmpty() || relation.fromId == relation.toId) book
+        else {
+            val exists = book.relations.any { it.id == relation.id }
+            // the same pair in the same direction twice is a mistake, not a fact
+            val duplicate = book.relations.any {
+                it.id != relation.id && it.fromId == relation.fromId &&
+                    it.toId == relation.toId && it.kind == relation.kind
+            }
+            when {
+                duplicate -> book
+                exists -> book.copy(relations = book.relations.map { if (it.id == relation.id) relation else it })
+                else -> book.copy(relations = book.relations + relation)
+            }
+        }
+    }
+
+    fun deleteRelation(bookId: String, id: String) = mutateBook(bookId) { book ->
+        book.copy(relations = book.relations.filterNot { it.id == id })
     }
 
     // --------------------------------------------------------------- timeline

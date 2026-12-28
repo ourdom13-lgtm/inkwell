@@ -1,6 +1,8 @@
 package com.inkwell.app.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -60,6 +62,9 @@ import com.inkwell.app.data.Chapter
 import com.inkwell.app.data.Event
 import com.inkwell.app.data.Place
 import com.inkwell.app.data.Prop
+import com.inkwell.app.data.RelKind
+import com.inkwell.app.data.Relation
+import com.inkwell.app.data.RelationLayout
 import com.inkwell.app.data.Theme
 import com.inkwell.app.data.Status
 import com.inkwell.app.data.grouped
@@ -77,6 +82,7 @@ import com.inkwell.app.ui.components.InkSheet
 import com.inkwell.app.ui.components.PillButton
 import com.inkwell.app.ui.components.PlaceSheet
 import com.inkwell.app.ui.components.PropSheet
+import com.inkwell.app.ui.components.RelationSheet
 import com.inkwell.app.ui.components.RenameBookSheet
 import com.inkwell.app.ui.components.Segmented
 import com.inkwell.app.ui.components.SheetTitle
@@ -93,7 +99,8 @@ import com.inkwell.app.ui.theme.pressScale
 import com.inkwell.app.viewmodel.InkModel
 
 private enum class Tab(val label: String) {
-    Overview("Overview"), Plot("Plot"), Bible("Bible"), Timeline("Timeline"), Map("Map")
+    Overview("Overview"), Plot("Plot"), Bible("Bible"), Timeline("Timeline"),
+    Map("Map"), Relations("Relations")
 }
 
 @Composable
@@ -127,6 +134,8 @@ fun BookScreen(
     var newTheme by remember { mutableStateOf(false) }
     var editingEvent by remember { mutableStateOf<Event?>(null) }
     var newEvent by remember { mutableStateOf(false) }
+    var editingRelation by remember { mutableStateOf<Relation?>(null) }
+    var newRelation by remember { mutableStateOf(false) }
 
     Column(Modifier.fillMaxSize()) {
         Row(
@@ -240,6 +249,12 @@ fun BookScreen(
                 onEditPlace = { editingPlace = it },
                 onNewPlace = { newPlace = true }
             )
+            Tab.Relations -> RelationsView(
+                model, book, margin,
+                onRelation = { editingRelation = it },
+                onNewRelation = { newRelation = true },
+                onPerson = { editingCharacter = it }
+            )
         }
     }
 
@@ -330,6 +345,18 @@ fun BookScreen(
             theme, { editingTheme = null },
             onSave = { model.saveTheme(book.id, it); editingTheme = null },
             onDelete = { model.deleteTheme(book.id, theme.id); editingTheme = null }
+        )
+    }
+    if (newRelation) {
+        RelationSheet(null, book.characters, { newRelation = false }, {
+            model.saveRelation(book.id, it); newRelation = false
+        })
+    }
+    editingRelation?.let { relation ->
+        RelationSheet(
+            relation, book.characters, { editingRelation = null },
+            onSave = { model.saveRelation(book.id, it); editingRelation = null },
+            onDelete = { model.deleteRelation(book.id, relation.id); editingRelation = null }
         )
     }
     if (newEvent) {
@@ -1115,6 +1142,187 @@ private fun MapView(
                 "${places.size}", style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+        }
+    }
+}
+
+// ------------------------------------------------------------------ relations
+
+/**
+ * The family tree. Rows are generations, worked out from the parent lines; everything
+ * else is drawn as a dashed line between the two people, because a friend and a
+ * sibling should not look like the same fact.
+ *
+ * The graph scrolls sideways once a generation has more people than the screen holds,
+ * which is the one thing a fixed-width tree cannot do.
+ */
+@Composable
+private fun RelationsView(
+    model: InkModel,
+    book: Book,
+    margin: androidx.compose.ui.unit.Dp,
+    onRelation: (Relation) -> Unit,
+    onNewRelation: () -> Unit,
+    onPerson: (Character) -> Unit
+) {
+    val nodes = RelationLayout.tree(book)
+    val edges = RelationLayout.edges(book)
+    val ink = MaterialTheme.colorScheme.onSurface
+    val byId = nodes.associateBy { it.character.id }
+    val perRow = nodes.groupBy { it.generation }.values.maxOfOrNull { it.size } ?: 1
+
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = margin, end = margin, top = 10.dp, bottom = 40.dp)
+    ) {
+        item {
+            Text(
+                if (nodes.size < 2) "Two people and a line between them, and the tree draws itself."
+                else "Rows are generations. Dashed lines are everything that is not a parent.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(12.dp))
+        }
+
+        if (nodes.size >= 1) {
+            item {
+                BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    val screenWidth = maxWidth
+                    // room for a name under each pin; the tree gets wider than the phone
+                    // rather than letting the pills collide
+                    val graphWidth = maxOf(screenWidth, (perRow * 116).dp)
+                    val graphHeight = (maxOf(nodes.groupBy { it.generation }.size, 2) * 104).dp
+                    Box(
+                        Modifier.horizontalScroll(rememberScrollState())
+                    ) {
+                        Box(
+                            Modifier.width(graphWidth).height(graphHeight)
+                                .clip(RoundedCornerShape(24.dp))
+                                .background(MaterialTheme.colorScheme.surfaceContainer)
+                        ) {
+                            val pillWidth = 96.dp
+                            val pillHeight = 34.dp
+                            Canvas(Modifier.matchParentSize()) {
+                                val halfPillH = pillHeight.toPx() / 2
+                                // family first, underneath: elbows, like a drawn tree
+                                edges.filter { it.kind == RelKind.Parent }.forEach { relation ->
+                                    val parent = byId[relation.fromId] ?: return@forEach
+                                    val child = byId[relation.toId] ?: return@forEach
+                                    val x1 = parent.x * size.width
+                                    val y1 = parent.y * size.height + halfPillH
+                                    val x2 = child.x * size.width
+                                    val y2 = child.y * size.height - halfPillH
+                                    val midY = (y1 + y2) / 2f
+                                    val colour = ink.copy(alpha = .38f)
+                                    val stroke = 2.dp.toPx()
+                                    drawLine(colour, Offset(x1, y1), Offset(x1, midY), stroke)
+                                    drawLine(colour, Offset(x1, midY), Offset(x2, midY), stroke)
+                                    drawLine(colour, Offset(x2, midY), Offset(x2, y2), stroke)
+                                }
+                                edges.filter { it.kind != RelKind.Parent }.forEach { relation ->
+                                    val a = byId[relation.fromId] ?: return@forEach
+                                    val b = byId[relation.toId] ?: return@forEach
+                                    val colour = when (relation.kind) {
+                                        RelKind.Married, RelKind.Lover, RelKind.Rival -> Heart.copy(alpha = .55f)
+                                        RelKind.Friend -> Sun
+                                        else -> ink.copy(alpha = .3f)
+                                    }
+                                    drawLine(
+                                        color = colour,
+                                        start = Offset(a.x * size.width, a.y * size.height),
+                                        end = Offset(b.x * size.width, b.y * size.height),
+                                        strokeWidth = 1.5.dp.toPx(),
+                                        pathEffect = PathEffect.dashPathEffect(
+                                            floatArrayOf(6.dp.toPx(), 5.dp.toPx())
+                                        )
+                                    )
+                                }
+                                nodes.forEach { node ->
+                                    drawCircle(
+                                        color = ink,
+                                        radius = 2.5.dp.toPx(),
+                                        center = Offset(node.x * size.width, node.y * size.height)
+                                    )
+                                }
+                            }
+                            nodes.forEach { node ->
+                                Box(
+                                    Modifier.width(pillWidth).height(pillHeight)
+                                        .offset(
+                                            x = graphWidth * node.x - pillWidth / 2,
+                                            y = graphHeight * node.y - pillHeight / 2
+                                        )
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(
+                                            if (node.character.minor)
+                                                MaterialTheme.colorScheme.surface
+                                            else Sun.copy(alpha = .9f)
+                                        )
+                                        .clickable { onPerson(node.character) }
+                                        .padding(horizontal = 8.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        node.character.name,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = Color(0xFF3B3524),
+                                        maxLines = 1, overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(18.dp))
+            }
+        }
+
+        item {
+            Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    tr("Relations").uppercase(), style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.weight(1f))
+                Text(
+                    "${edges.size}", style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        items(edges, key = { it.id }) { relation ->
+            val from = book.characters.firstOrNull { it.id == relation.fromId }
+            val to = book.characters.firstOrNull { it.id == relation.toId }
+            Column(
+                Modifier.fillMaxWidth().padding(bottom = 8.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .clickable { onRelation(relation) }
+                    .background(MaterialTheme.colorScheme.surfaceContainer)
+                    .padding(horizontal = 14.dp, vertical = 12.dp)
+            ) {
+                Text(tr(relation.kind.label), style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "${from?.name ?: "?"}  →  ${to?.name ?: "?"}",
+                    style = MaterialTheme.typography.bodyLarge, maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (relation.note.isNotBlank()) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        relation.note, style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+
+        item {
+            Spacer(Modifier.height(4.dp))
+            PillButton(tr("Add relation"), onNewRelation, Icons.Rounded.Add)
         }
     }
 }

@@ -45,7 +45,15 @@ language was not taken: the cream palette, DM Sans and the manuscript type stay 
 - **Map**: the book's own map, pins dragged into place, unplaced places laid out on a
   ring so the map is never empty
 
-## v1.1 — finish and ship
+## v1.1 — who is related to whom (shipped)
+- **Relationship tree**: rows are generations, worked out from the parent lines; family
+  edges are drawn as elbows, everything else as dashed lines coloured by kind
+- Relations are typed: parent, sibling, married, lover, friend, rival, mentor, other,
+  each directional or not, with a note
+- Deleting a character takes their lines with them, so the tree never dangles
+- The graph scrolls sideways when a generation is wider than the phone
+
+## v1.2 — finish and ship
 - Print-ready PDF via Android's print framework
 - Scene breakdown inside a chapter (a chapter is rarely one scene)
 - Drag to reorder chapters and bible entries (up/down today)

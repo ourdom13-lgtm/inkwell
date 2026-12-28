@@ -120,6 +120,7 @@ data class Book(
     val characters: List<Character> = emptyList(),
     val places: List<Place> = emptyList(),
     val props: List<Prop> = emptyList(),
+    val relations: List<Relation> = emptyList(),
     val themes: List<Theme> = emptyList(),
     val events: List<Event> = emptyList(),
     /** What the whole book is about, in the writer's own words. */

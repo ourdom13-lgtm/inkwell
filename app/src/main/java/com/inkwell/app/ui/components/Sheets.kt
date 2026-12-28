@@ -1,6 +1,7 @@
 package com.inkwell.app.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.size
@@ -40,6 +41,8 @@ import com.inkwell.app.data.Chapter
 import com.inkwell.app.data.Character
 import com.inkwell.app.data.Event
 import com.inkwell.app.data.Prop
+import com.inkwell.app.data.RelKind
+import com.inkwell.app.data.Relation
 import com.inkwell.app.data.Theme
 import com.inkwell.app.data.Place
 import com.inkwell.app.data.Snapshot
@@ -512,6 +515,108 @@ fun EventSheet(
                     )
                 )
             }, enabled = title.isNotBlank())
+            if (onDelete != null) {
+                PillButton(tr("Delete"), onDelete, tint = MaterialTheme.colorScheme.error)
+            }
+        }
+    }
+}
+
+/**
+ * Draws one line between two people. Both ends are chosen from the cast, so a relation
+ * can never point at nobody.
+ */
+@Composable
+fun RelationSheet(
+    initial: Relation?,
+    people: List<Character>,
+    onDismiss: () -> Unit,
+    onSave: (Relation) -> Unit,
+    onDelete: (() -> Unit)? = null
+) {
+    var from by remember { mutableStateOf(initial?.fromId ?: "") }
+    var to by remember { mutableStateOf(initial?.toId ?: "") }
+    var kind by remember { mutableStateOf(initial?.kind ?: RelKind.Parent) }
+    var note by remember { mutableStateOf(initial?.note ?: "") }
+    InkSheet(onDismiss) {
+        SheetTitle(if (initial != null) tr("Relations") else tr("Add relation"), onDismiss)
+
+        fun picker(title: String, selected: String, onPick: (String) -> Unit, exclude: String) {
+            Text(
+                title.uppercase(), style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(8.dp))
+            Row(
+                Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                people.forEach { person ->
+                    val on = person.id == selected
+                    val blocked = person.id == exclude
+                    Box(
+                        Modifier.clip(CircleShape)
+                            .background(
+                                if (on) MaterialTheme.colorScheme.onSurface
+                                else MaterialTheme.colorScheme.surfaceContainerHighest
+                            )
+                            .clickable(enabled = !blocked) { onPick(person.id) }
+                            .padding(horizontal = 14.dp, vertical = 9.dp)
+                    ) {
+                        Text(
+                            person.name,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = when {
+                                on -> MaterialTheme.colorScheme.surface
+                                blocked -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .3f)
+                                else -> MaterialTheme.colorScheme.onSurface
+                            },
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+        }
+
+        picker(tr("From"), from, { from = it }, exclude = to)
+        picker(tr("To"), to, { to = it }, exclude = from)
+
+        Text(
+            tr("Kind").uppercase(), style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.height(8.dp))
+        Row(
+            Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            RelKind.entries.forEach { option ->
+                val on = option == kind
+                Box(
+                    Modifier.clip(CircleShape)
+                        .background(
+                            if (on) Sun else MaterialTheme.colorScheme.surfaceContainerHighest
+                        )
+                        .clickable { kind = option }
+                        .padding(horizontal = 14.dp, vertical = 9.dp)
+                ) {
+                    Text(
+                        tr(option.label), style = MaterialTheme.typography.labelMedium,
+                        color = if (on) Color(0xFF3B3524) else MaterialTheme.colorScheme.onSurface
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+        InkField("Notes", note, { note = it }, singleLine = false)
+        Spacer(Modifier.height(20.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            PillButton(
+                tr("Save"),
+                { onSave((initial ?: Relation()).copy(fromId = from, toId = to, kind = kind, note = note)) },
+                enabled = from.isNotEmpty() && to.isNotEmpty() && from != to
+            )
             if (onDelete != null) {
                 PillButton(tr("Delete"), onDelete, tint = MaterialTheme.colorScheme.error)
             }

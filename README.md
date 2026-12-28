@@ -25,6 +25,8 @@ manuscript editor that saves on every keystroke.
   from the three colours the app already owns.
 - **Timeline**: events in story time with free-text time labels, in a reorderable rail.
 - **Map**: places as pins, dragged wherever they belong on the book's own map.
+- **Relations**: a family tree. Generations are read off the parent lines; family
+  elbows are solid, every other kind of relation is a dashed line coloured by kind.
 
 ## Design notes
 

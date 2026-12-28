@@ -89,10 +89,15 @@ object RelationLayout {
         }
     }
 
-    /** Everyone with a line through them, for the list under the graph. */
+    /**
+     * The lines worth drawing: both ends still exist, and they are two different people.
+     * A relation pointing at nobody is a line to nowhere, and one pointing at itself is
+     * a line with nowhere to go.
+     */
     fun edges(book: Book): List<Relation> =
         book.relations.filter { relation ->
-            book.characters.any { it.id == relation.fromId } &&
+            relation.fromId != relation.toId &&
+                book.characters.any { it.id == relation.fromId } &&
                 book.characters.any { it.id == relation.toId }
         }
 }

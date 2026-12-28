@@ -9,6 +9,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -28,7 +31,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.inkwell.app.data.Book
+import com.inkwell.app.data.Character
+import com.inkwell.app.data.Place
 import com.inkwell.app.data.Snapshot
+import com.inkwell.app.data.Status
 import com.inkwell.app.data.grouped
 import com.inkwell.app.data.tr
 import java.text.SimpleDateFormat
@@ -178,11 +184,193 @@ fun HistorySheet(
 }
 
 @Composable
-fun ExportSheet(onDismiss: () -> Unit, onPick: (Boolean) -> Unit) {
+fun ExportSheet(onDismiss: () -> Unit, onPick: (String) -> Unit) {
     InkSheet(onDismiss) {
         SheetTitle(tr("Export"), onDismiss)
-        ActionRow(tr("Plain text"), { onPick(false) }, detail = ".txt")
-        ActionRow(tr("Markdown"), { onPick(true) }, detail = ".md")
+        ActionRow(tr("Plain text"), { onPick("txt") }, detail = ".txt")
+        ActionRow(tr("Markdown"), { onPick("md") }, detail = ".md")
+        // The two formats the outside world asks a writer for.
+        ActionRow("Word document", { onPick("docx") }, detail = ".docx — for an editor")
+        ActionRow("EPUB", { onPick("epub") }, detail = ".epub — for an e-reader")
+    }
+}
+
+@Composable
+fun CharacterSheet(
+    initial: Character?,
+    onDismiss: () -> Unit,
+    onSave: (Character) -> Unit,
+    onDelete: (() -> Unit)? = null
+) {
+    val editing = initial != null
+    var name by remember { mutableStateOf(initial?.name ?: "") }
+    var role by remember { mutableStateOf(initial?.role ?: "") }
+    var summary by remember { mutableStateOf(initial?.summary ?: "") }
+    var notes by remember { mutableStateOf(initial?.notes ?: "") }
+    InkSheet(onDismiss) {
+        SheetTitle(if (editing) tr("Character") else tr("New character"), onDismiss)
+        InkField(tr("Name"), name, { name = it })
+        Spacer(Modifier.height(14.dp))
+        InkField(tr("Role"), role, { role = it }, placeholder = "Protagonist, antagonist, guide…")
+        Spacer(Modifier.height(14.dp))
+        InkField(tr("One line"), summary, { summary = it }, placeholder = "What you need to remember mid-chapter", singleLine = false)
+        Spacer(Modifier.height(14.dp))
+        InkField("Notes", notes, { notes = it }, singleLine = false)
+        Spacer(Modifier.height(22.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            PillButton(tr("Save"), {
+                onSave(
+                    (initial ?: Character()).copy(
+                        name = name.ifBlank { "Unnamed" }, role = role, summary = summary, notes = notes
+                    )
+                )
+            }, enabled = name.isNotBlank())
+            if (onDelete != null) {
+                PillButton(tr("Delete"), onDelete, tint = MaterialTheme.colorScheme.error)
+            }
+        }
+    }
+}
+
+@Composable
+fun PlaceSheet(
+    initial: Place?,
+    onDismiss: () -> Unit,
+    onSave: (Place) -> Unit,
+    onDelete: (() -> Unit)? = null
+) {
+    val editing = initial != null
+    var name by remember { mutableStateOf(initial?.name ?: "") }
+    var summary by remember { mutableStateOf(initial?.summary ?: "") }
+    var notes by remember { mutableStateOf(initial?.notes ?: "") }
+    InkSheet(onDismiss) {
+        SheetTitle(if (editing) tr("Place") else tr("New place"), onDismiss)
+        InkField(tr("Name"), name, { name = it })
+        Spacer(Modifier.height(14.dp))
+        InkField(tr("One line"), summary, { summary = it }, singleLine = false)
+        Spacer(Modifier.height(14.dp))
+        InkField("Notes", notes, { notes = it }, singleLine = false)
+        Spacer(Modifier.height(22.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            PillButton(tr("Save"), {
+                onSave((initial ?: Place()).copy(name = name.ifBlank { "Unnamed" }, summary = summary, notes = notes))
+            }, enabled = name.isNotBlank())
+            if (onDelete != null) {
+                PillButton(tr("Delete"), onDelete, tint = MaterialTheme.colorScheme.error)
+            }
+        }
+    }
+}
+
+@Composable
+fun SynopsisSheet(
+    title: String,
+    synopsis: String,
+    status: Status,
+    onDismiss: () -> Unit,
+    onSave: (String, Status) -> Unit
+) {
+    var text by remember { mutableStateOf(synopsis) }
+    var state by remember { mutableStateOf(status) }
+    InkSheet(onDismiss) {
+        SheetTitle(title, onDismiss)
+        InkField(tr("One line"), text, { text = it }, singleLine = false)
+        Spacer(Modifier.height(16.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Status.entries.forEach { option ->
+                val on = option == state
+                Box(
+                    Modifier.clip(CircleShape)
+                        .background(if (on) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.surfaceContainerHighest)
+                        .clickable { state = option }
+                        .padding(horizontal = 16.dp, vertical = 9.dp)
+                ) {
+                    Text(
+                        tr(option.label), style = MaterialTheme.typography.labelMedium,
+                        color = if (on) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurface
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(22.dp))
+        PillButton(tr("Save"), { onSave(text, state) })
+    }
+}
+
+@Composable
+fun FindReplaceSheet(
+    onDismiss: () -> Unit,
+    onApply: (find: String, replace: String, matchCase: Boolean) -> Unit
+) {
+    var find by remember { mutableStateOf("") }
+    var replace by remember { mutableStateOf("") }
+    var matchCase by remember { mutableStateOf(false) }
+    InkSheet(onDismiss) {
+        SheetTitle(tr("Find & replace"), onDismiss)
+        InkField(tr("Find"), find, { find = it })
+        Spacer(Modifier.height(14.dp))
+        InkField(tr("Replace with"), replace, { replace = it })
+        Spacer(Modifier.height(14.dp))
+        ActionRow(
+            label = tr("Match case"),
+            onClick = { matchCase = !matchCase },
+            detail = if (matchCase) "Aa" else "aa"
+        )
+        Spacer(Modifier.height(12.dp))
+        PillButton(tr("Replace all"), { onApply(find, replace, matchCase) }, enabled = find.isNotBlank())
+    }
+}
+
+/** What the writer needs mid-chapter: the cast, one line each, without leaving. */
+@Composable
+fun CastSheet(book: Book, onDismiss: () -> Unit) {
+    InkSheet(onDismiss) {
+        SheetTitle(tr("Characters"), onDismiss, subtitle = book.title)
+        if (book.characters.isEmpty() && book.places.isEmpty()) {
+            Text(
+                tr("No characters yet."), style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        book.characters.forEach { person ->
+            Column(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(person.name, style = MaterialTheme.typography.bodyLarge)
+                    if (person.role.isNotBlank()) {
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            person.role, style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                if (person.summary.isNotBlank()) {
+                    Spacer(Modifier.height(3.dp))
+                    Text(
+                        person.summary, style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+        if (book.places.isNotEmpty()) {
+            Spacer(Modifier.height(14.dp))
+            Text(
+                tr("Places").uppercase(), style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            book.places.forEach { place ->
+                Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+                    Text(place.name, style = MaterialTheme.typography.bodyLarge)
+                    if (place.summary.isNotBlank()) {
+                        Text(
+                            place.summary, style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 

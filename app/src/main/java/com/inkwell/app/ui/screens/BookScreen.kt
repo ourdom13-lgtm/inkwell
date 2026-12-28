@@ -15,12 +15,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.Notes
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
@@ -29,6 +29,7 @@ import androidx.compose.material.icons.rounded.DriveFileRenameOutline
 import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.IosShare
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -45,15 +46,26 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.inkwell.app.data.Book
+import com.inkwell.app.data.Character
 import com.inkwell.app.data.Chapter
+import com.inkwell.app.data.Place
+import com.inkwell.app.data.Status
 import com.inkwell.app.data.grouped
 import com.inkwell.app.data.tr
+import com.inkwell.app.ui.components.CharacterSheet
 import com.inkwell.app.ui.components.CircleAction
 import com.inkwell.app.ui.components.ConfirmSheet
 import com.inkwell.app.ui.components.ExportSheet
+import com.inkwell.app.ui.components.FindReplaceSheet
 import com.inkwell.app.ui.components.GoalSheet
+import com.inkwell.app.ui.components.InkField
+import com.inkwell.app.ui.components.InkSheet
 import com.inkwell.app.ui.components.PillButton
+import com.inkwell.app.ui.components.PlaceSheet
 import com.inkwell.app.ui.components.RenameBookSheet
+import com.inkwell.app.ui.components.Segmented
+import com.inkwell.app.ui.components.SheetTitle
+import com.inkwell.app.ui.components.SynopsisSheet
 import com.inkwell.app.ui.components.WordBar
 import com.inkwell.app.ui.components.WordLine
 import com.inkwell.app.ui.components.pageMargin
@@ -63,22 +75,34 @@ import com.inkwell.app.ui.theme.noteSharedBounds
 import com.inkwell.app.ui.theme.pressScale
 import com.inkwell.app.viewmodel.InkModel
 
+private enum class Tab(val label: String) {
+    Chapters("Chapters"), Outline("Outline"), Cast("Characters"), Places("Places")
+}
+
 @Composable
 fun BookScreen(
     model: InkModel,
     book: Book,
     onBack: () -> Unit,
     onOpenChapter: (Chapter) -> Unit,
-    onExport: (markdown: Boolean) -> Unit
+    onExport: (format: String) -> Unit
 ) {
     val margin = pageMargin()
+    var tab by remember { mutableStateOf(Tab.Chapters) }
     var menu by remember { mutableStateOf(false) }
     var rename by remember { mutableStateOf(false) }
     var goal by remember { mutableStateOf(false) }
     var export by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
+    var findReplace by remember { mutableStateOf(false) }
+    var replaceResult by remember { mutableStateOf<Int?>(null) }
     var renameChapter by remember { mutableStateOf<Chapter?>(null) }
     var confirmDeleteChapter by remember { mutableStateOf<Chapter?>(null) }
+    var synopsisFor by remember { mutableStateOf<Chapter?>(null) }
+    var editingCharacter by remember { mutableStateOf<Character?>(null) }
+    var newCharacter by remember { mutableStateOf(false) }
+    var editingPlace by remember { mutableStateOf<Place?>(null) }
+    var newPlace by remember { mutableStateOf(false) }
 
     Column(Modifier.fillMaxSize()) {
         Row(
@@ -114,6 +138,11 @@ fun BookScreen(
                         onClick = { menu = false; goal = true }
                     )
                     DropdownMenuItem(
+                        text = { Text(tr("Find & replace")) },
+                        leadingIcon = { Icon(Icons.Rounded.Search, null) },
+                        onClick = { menu = false; findReplace = true }
+                    )
+                    DropdownMenuItem(
                         text = { Text(tr("Export book")) },
                         leadingIcon = { Icon(Icons.Rounded.IosShare, null) },
                         onClick = { menu = false; export = true }
@@ -127,15 +156,14 @@ fun BookScreen(
             }
         }
 
-        // progress toward the goal, right under the title
         Column(Modifier.fillMaxWidth().padding(horizontal = margin)) {
             if (book.goal > 0) {
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(4.dp))
                 WordBar(book.progress, height = 6.dp)
                 Spacer(Modifier.height(7.dp))
                 Row(Modifier.fillMaxWidth()) {
                     Text(
-                        "${(book.progress * 100).toInt()}%",
+                        "${(book.progress * 100).toInt()}%  ·  ${book.done}/${book.chapters.size} ${tr("done")}",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -147,37 +175,35 @@ fun BookScreen(
                     )
                 }
             } else {
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(6.dp))
                 WordLine(book.words, book.chapters.size)
             }
+            Spacer(Modifier.height(14.dp))
+            Segmented(Tab.entries.map { tr(it.label) }, tab.ordinal, { tab = Tab.entries[it] })
+            Spacer(Modifier.height(6.dp))
         }
 
-        LazyColumn(
-            Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = margin, end = margin, top = 16.dp, bottom = 40.dp)
-        ) {
-            itemsIndexed(book.sorted, key = { _, c -> c.id }) { index, chapter ->
-                ChapterRow(
-                    chapter = chapter,
-                    index = index,
-                    canUp = index > 0,
-                    canDown = index < book.chapters.size - 1,
-                    onOpen = { onOpenChapter(chapter) },
-                    onRename = { renameChapter = chapter },
-                    onUp = { model.moveChapter(book.id, chapter.id, up = true) },
-                    onDown = { model.moveChapter(book.id, chapter.id, up = false) },
-                    onDelete = { confirmDeleteChapter = chapter }
-                )
-                Spacer(Modifier.height(10.dp))
-            }
-            item {
-                Spacer(Modifier.height(4.dp))
-                PillButton(
-                    tr("New chapter"),
-                    { model.addChapter(book.id)?.let(onOpenChapter) },
-                    Icons.Rounded.Add
-                )
-            }
+        when (tab) {
+            Tab.Chapters -> ChapterList(
+                model, book, margin, onOpenChapter,
+                onRename = { renameChapter = it },
+                onDelete = { confirmDeleteChapter = it }
+            )
+            Tab.Outline -> OutlineList(
+                model, book, margin,
+                onEdit = { synopsisFor = it },
+                onOpen = onOpenChapter
+            )
+            Tab.Cast -> CharacterList(
+                model, book, margin,
+                onEdit = { editingCharacter = it },
+                onAdd = { newCharacter = true }
+            )
+            Tab.Places -> PlaceList(
+                model, book, margin,
+                onEdit = { editingPlace = it },
+                onAdd = { newPlace = true }
+            )
         }
     }
 
@@ -185,7 +211,7 @@ fun BookScreen(
         model.renameBook(book.id, title, author); rename = false
     }
     if (goal) GoalSheet(book, { goal = false }) { model.setGoal(book.id, it); goal = false }
-    if (export) ExportSheet({ export = false }) { md -> export = false; onExport(md) }
+    if (export) ExportSheet({ export = false }) { format -> export = false; onExport(format) }
     if (confirmDelete) {
         ConfirmSheet(
             title = tr("Delete book"),
@@ -195,30 +221,107 @@ fun BookScreen(
             onConfirm = { confirmDelete = false; model.deleteBook(book.id); onBack() }
         )
     }
+    if (findReplace) {
+        FindReplaceSheet({ findReplace = false }) { find, replace, matchCase ->
+            replaceResult = model.replaceAll(book.id, find, replace, matchCase)
+            findReplace = false
+        }
+    }
+    replaceResult?.let { count ->
+        ConfirmSheet(
+            title = tr("Replace all"),
+            body = "$count × " + tr("replaced"),
+            confirmLabel = tr("Done"),
+            onDismiss = { replaceResult = null },
+            onConfirm = { replaceResult = null }
+        )
+    }
     renameChapter?.let { chapter ->
         var title by remember(chapter.id) { mutableStateOf(chapter.title) }
-        com.inkwell.app.ui.components.InkSheet({ renameChapter = null }) {
-            com.inkwell.app.ui.components.SheetTitle(tr("Rename"), { renameChapter = null })
-            com.inkwell.app.ui.components.InkField(
-                tr("Chapter title"), title, { title = it }, placeholder = tr("Untitled chapter")
-            )
+        InkSheet({ renameChapter = null }) {
+            SheetTitle(tr("Rename"), { renameChapter = null })
+            InkField(tr("Chapter title"), title, { title = it }, placeholder = tr("Untitled chapter"))
             Spacer(Modifier.height(22.dp))
             PillButton(tr("Save"), {
                 model.renameChapter(book.id, chapter.id, title); renameChapter = null
             })
         }
     }
+    synopsisFor?.let { chapter ->
+        SynopsisSheet(
+            title = chapter.title.ifBlank { tr("Untitled chapter") },
+            synopsis = chapter.synopsis,
+            status = chapter.status,
+            onDismiss = { synopsisFor = null },
+            onSave = { text, status ->
+                model.setSynopsis(book.id, chapter.id, text)
+                model.setStatus(book.id, chapter.id, status)
+                synopsisFor = null
+            }
+        )
+    }
+    if (newCharacter) {
+        CharacterSheet(null, { newCharacter = false }, { model.saveCharacter(book.id, it); newCharacter = false })
+    }
+    editingCharacter?.let { person ->
+        CharacterSheet(
+            person, { editingCharacter = null },
+            onSave = { model.saveCharacter(book.id, it); editingCharacter = null },
+            onDelete = { model.deleteCharacter(book.id, person.id); editingCharacter = null }
+        )
+    }
+    if (newPlace) {
+        PlaceSheet(null, { newPlace = false }, { model.savePlace(book.id, it); newPlace = false })
+    }
+    editingPlace?.let { place ->
+        PlaceSheet(
+            place, { editingPlace = null },
+            onSave = { model.savePlace(book.id, it); editingPlace = null },
+            onDelete = { model.deletePlace(book.id, place.id); editingPlace = null }
+        )
+    }
     confirmDeleteChapter?.let { chapter ->
         ConfirmSheet(
             title = tr("Delete"),
-            body = (chapter.title.ifBlank { tr("Untitled chapter") }) + " · " +
-                tr("This cannot be undone."),
+            body = (chapter.title.ifBlank { tr("Untitled chapter") }) + " · " + tr("This cannot be undone."),
             confirmLabel = tr("Delete"),
             onDismiss = { confirmDeleteChapter = null },
-            onConfirm = {
-                model.deleteChapter(book.id, chapter.id); confirmDeleteChapter = null
-            }
+            onConfirm = { model.deleteChapter(book.id, chapter.id); confirmDeleteChapter = null }
         )
+    }
+}
+
+// ------------------------------------------------------------------- chapters
+
+@Composable
+private fun ChapterList(
+    model: InkModel,
+    book: Book,
+    margin: androidx.compose.ui.unit.Dp,
+    onOpen: (Chapter) -> Unit,
+    onRename: (Chapter) -> Unit,
+    onDelete: (Chapter) -> Unit
+) {
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = margin, end = margin, top = 10.dp, bottom = 40.dp)
+    ) {
+        itemsIndexed(book.sorted, key = { _, c -> c.id }) { index, chapter ->
+            ChapterRow(
+                chapter = chapter, index = index,
+                canUp = index > 0, canDown = index < book.chapters.size - 1,
+                onOpen = { onOpen(chapter) },
+                onRename = { onRename(chapter) },
+                onUp = { model.moveChapter(book.id, chapter.id, up = true) },
+                onDown = { model.moveChapter(book.id, chapter.id, up = false) },
+                onDelete = { onDelete(chapter) }
+            )
+            Spacer(Modifier.height(10.dp))
+        }
+        item {
+            Spacer(Modifier.height(4.dp))
+            PillButton(tr("New chapter"), { model.addChapter(book.id)?.let(onOpen) }, Icons.Rounded.Add)
+        }
     }
 }
 
@@ -238,7 +341,6 @@ private fun ChapterRow(
     var menu by remember { mutableStateOf(false) }
     Row(
         Modifier.fillMaxWidth()
-            // The same key the writing page claims, so the row becomes the page.
             .noteSharedBounds(noteKey(chapter.id))
             .clip(RoundedCornerShape(20.dp))
             .pressScale(source, pressed = .985f)
@@ -259,12 +361,16 @@ private fun ChapterRow(
                 style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis
             )
             Spacer(Modifier.height(3.dp))
-            Text(
-                if (chapter.words == 0) tr("Start writing…")
-                else "${chapter.words.grouped()} ${tr("words")}",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                StatusDot(chapter.status)
+                Spacer(Modifier.size(6.dp))
+                Text(
+                    if (chapter.words == 0) tr("Start writing…")
+                    else "${chapter.words.grouped()} ${tr("words")}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
         Box {
             CircleAction(Icons.Rounded.MoreVert, tr("Book options"), { menu = true })
@@ -275,14 +381,12 @@ private fun ChapterRow(
                     onClick = { menu = false; onRename() }
                 )
                 DropdownMenuItem(
-                    text = { Text(tr("Move up")) },
-                    enabled = canUp,
+                    text = { Text(tr("Move up")) }, enabled = canUp,
                     leadingIcon = { Icon(Icons.Rounded.ArrowUpward, null) },
                     onClick = { menu = false; onUp() }
                 )
                 DropdownMenuItem(
-                    text = { Text(tr("Move down")) },
-                    enabled = canDown,
+                    text = { Text(tr("Move down")) }, enabled = canDown,
                     leadingIcon = { Icon(Icons.Rounded.ArrowDownward, null) },
                     onClick = { menu = false; onDown() }
                 )
@@ -292,6 +396,225 @@ private fun ChapterRow(
                     onClick = { menu = false; onDelete() }
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun StatusDot(status: Status) {
+    val color = when (status) {
+        Status.Draft -> MaterialTheme.colorScheme.onSurface.copy(alpha = .22f)
+        Status.Revised -> Sun
+        Status.Done -> MaterialTheme.colorScheme.onSurface.copy(alpha = .65f)
+    }
+    Box(Modifier.size(7.dp).clip(CircleShape).background(color))
+}
+
+// -------------------------------------------------------------------- outline
+
+@Composable
+private fun OutlineList(
+    model: InkModel,
+    book: Book,
+    margin: androidx.compose.ui.unit.Dp,
+    onEdit: (Chapter) -> Unit,
+    onOpen: (Chapter) -> Unit
+) {
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = margin, end = margin, top = 10.dp, bottom = 40.dp)
+    ) {
+        items(book.sorted, key = { it.id }) { chapter ->
+            val index = book.sorted.indexOf(chapter)
+            Column(
+                Modifier.fillMaxWidth()
+                    .clip(RoundedCornerShape(20.dp))
+                    .clickable { onEdit(chapter) }
+                    .background(MaterialTheme.colorScheme.surfaceContainer)
+                    .padding(16.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        (index + 1).toString().padStart(2, '0'),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.size(10.dp))
+                    Text(
+                        chapter.title.ifBlank { tr("Untitled chapter") },
+                        style = MaterialTheme.typography.titleSmall, maxLines = 1,
+                        overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)
+                    )
+                    StatusChip(chapter.status)
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    chapter.synopsis.ifBlank { tr("What happens in this chapter?") },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (chapter.synopsis.isBlank())
+                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .6f)
+                    else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "${chapter.words.grouped()} ${tr("words")}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        "·",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .5f)
+                    )
+                    Text(
+                        tr("Open"), style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.clickable { onOpen(chapter) }
+                    )
+                    Spacer(Modifier.weight(1f))
+                    Text(
+                        "↑", style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(
+                            alpha = if (index > 0) 1f else .25f
+                        ),
+                        modifier = Modifier.clickable(enabled = index > 0) {
+                            model.moveChapter(book.id, chapter.id, up = true)
+                        }
+                    )
+                    Text(
+                        "↓", style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(
+                            alpha = if (index < book.chapters.size - 1) 1f else .25f
+                        ),
+                        modifier = Modifier.clickable(enabled = index < book.chapters.size - 1) {
+                            model.moveChapter(book.id, chapter.id, up = false)
+                        }
+                    )
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+        }
+    }
+}
+
+@Composable
+private fun StatusChip(status: Status) {
+    val done = status == Status.Done
+    Box(
+        Modifier.clip(CircleShape)
+            .background(if (done) MaterialTheme.colorScheme.onSurface.copy(alpha = .08f) else MaterialTheme.colorScheme.surface)
+            .padding(horizontal = 10.dp, vertical = 4.dp)
+    ) {
+        Text(
+            tr(status.label), style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+// ---------------------------------------------------------- people and places
+
+@Composable
+private fun CharacterList(
+    model: InkModel,
+    book: Book,
+    margin: androidx.compose.ui.unit.Dp,
+    onEdit: (Character) -> Unit,
+    onAdd: () -> Unit
+) {
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = margin, end = margin, top = 10.dp, bottom = 40.dp)
+    ) {
+        item {
+            Text(
+                "Every name you will forget on page 90, kept where you can reach it.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(12.dp))
+        }
+        items(book.characters, key = { it.id }) { person ->
+            Column(
+                Modifier.fillMaxWidth()
+                    .clip(RoundedCornerShape(20.dp))
+                    .clickable { onEdit(person) }
+                    .background(MaterialTheme.colorScheme.surfaceContainer)
+                    .padding(16.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        Modifier.size(34.dp).clip(CircleShape).background(Sun.copy(alpha = .55f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            person.name.take(1).uppercase(),
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                    }
+                    Spacer(Modifier.size(12.dp))
+                    Column {
+                        Text(person.name, style = MaterialTheme.typography.titleSmall)
+                        if (person.role.isNotBlank()) {
+                            Text(
+                                person.role, style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+                if (person.summary.isNotBlank()) {
+                    Spacer(Modifier.height(9.dp))
+                    Text(
+                        person.summary, style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+        }
+        item {
+            Spacer(Modifier.height(4.dp))
+            PillButton(tr("New character"), onAdd, Icons.Rounded.Add)
+        }
+    }
+}
+
+@Composable
+private fun PlaceList(
+    model: InkModel,
+    book: Book,
+    margin: androidx.compose.ui.unit.Dp,
+    onEdit: (Place) -> Unit,
+    onAdd: () -> Unit
+) {
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = margin, end = margin, top = 10.dp, bottom = 40.dp)
+    ) {
+        items(book.places, key = { it.id }) { place ->
+            Column(
+                Modifier.fillMaxWidth()
+                    .clip(RoundedCornerShape(20.dp))
+                    .clickable { onEdit(place) }
+                    .background(MaterialTheme.colorScheme.surfaceContainer)
+                    .padding(16.dp)
+            ) {
+                Text(place.name, style = MaterialTheme.typography.titleSmall)
+                if (place.summary.isNotBlank()) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        place.summary, style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+        }
+        item {
+            Spacer(Modifier.height(4.dp))
+            PillButton(tr("New place"), onAdd, Icons.Rounded.Add)
         }
     }
 }

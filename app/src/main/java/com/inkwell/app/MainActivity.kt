@@ -103,23 +103,29 @@ private fun Inkwell(model: InkModel, dirty: Boolean) {
 
     // Export goes through the system file picker: no storage permission, and the
     // writer chooses where the manuscript lands.
-    var pendingExport by remember { mutableStateOf<Pair<String, String>?>(null) }
+    // Binary formats mean the payload is bytes, not text; the picker takes any type
+    // and the file name carries the real extension.
+    var pendingExport by remember { mutableStateOf<ByteArray?>(null) }
     val createFile = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument(mimeType = "text/plain")
+        ActivityResultContracts.CreateDocument(mimeType = "application/octet-stream")
     ) { uri ->
-        val payload = pendingExport
+        val bytes = pendingExport
         pendingExport = null
-        if (uri != null && payload != null) {
+        if (uri != null && bytes != null) {
             runCatching {
-                context.contentResolver.openOutputStream(uri)?.use { out ->
-                    out.write(payload.second.toByteArray())
-                }
+                context.contentResolver.openOutputStream(uri)?.use { out -> out.write(bytes) }
             }
         }
     }
-    fun export(text: String, name: String) {
-        pendingExport = name to text
-        createFile.launch(name)
+    fun export(book: Book, format: String) {
+        val bytes = when (format) {
+            "md" -> model.exportText(book, markdown = true).toByteArray()
+            "docx" -> model.docx(book)
+            "epub" -> model.epub(book)
+            else -> model.exportText(book, markdown = false).toByteArray()
+        }
+        pendingExport = bytes
+        createFile.launch(model.fileName(book, format))
     }
 
     // Screens move, they do not cross-fade. Navigation's default is a 700ms fade,
@@ -165,9 +171,7 @@ private fun Inkwell(model: InkModel, dirty: Boolean) {
                     book = book,
                     onBack = { nav.popBackStack() },
                     onOpenChapter = { chapter -> nav.navigate(WriteRoute(book.id, chapter.id)) },
-                    onExport = { markdown ->
-                        export(model.exportText(book, markdown), model.fileName(book, markdown))
-                    }
+                    onExport = { format -> export(book, format) }
                 )
             }
             }
@@ -191,9 +195,8 @@ private fun Inkwell(model: InkModel, dirty: Boolean) {
                 chapter = chapter,
                 dirty = dirty,
                 onBack = { nav.popBackStack() },
-                onExport = { markdown ->
-                    val single = book.copy(chapters = listOf(chapter))
-                    export(model.exportText(single, markdown), model.fileName(single, markdown))
+                onExport = { format ->
+                    export(book.copy(chapters = listOf(chapter)), format)
                 }
             )
             }

@@ -4,6 +4,9 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.inkwell.app.data.Book
+import com.inkwell.app.data.Character
+import com.inkwell.app.data.Place
+import com.inkwell.app.data.Status
 import com.inkwell.app.data.Chapter
 import com.inkwell.app.data.Ink
 import com.inkwell.app.data.Options
@@ -136,6 +139,84 @@ class InkModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // ------------------------------------------------------- people & places
+
+    fun saveCharacter(bookId: String, character: Character) = mutateBook(bookId) { book ->
+        val exists = book.characters.any { it.id == character.id }
+        book.copy(
+            characters = if (exists) book.characters.map { if (it.id == character.id) character else it }
+            else book.characters + character
+        )
+    }
+
+    fun deleteCharacter(bookId: String, id: String) = mutateBook(bookId) { book ->
+        book.copy(characters = book.characters.filterNot { it.id == id })
+    }
+
+    fun savePlace(bookId: String, place: Place) = mutateBook(bookId) { book ->
+        val exists = book.places.any { it.id == place.id }
+        book.copy(
+            places = if (exists) book.places.map { if (it.id == place.id) place else it }
+            else book.places + place
+        )
+    }
+
+    fun deletePlace(bookId: String, id: String) = mutateBook(bookId) { book ->
+        book.copy(places = book.places.filterNot { it.id == id })
+    }
+
+    // ------------------------------------------------------------- structure
+
+    fun setSynopsis(bookId: String, chapterId: String, synopsis: String) = mutateBook(bookId) { book ->
+        book.copy(chapters = book.chapters.map {
+            if (it.id == chapterId) it.copy(synopsis = synopsis) else it
+        })
+    }
+
+    fun setStatus(bookId: String, chapterId: String, status: Status) = mutateBook(bookId) { book ->
+        book.copy(chapters = book.chapters.map {
+            if (it.id == chapterId) it.copy(status = status) else it
+        })
+    }
+
+    // --------------------------------------------------------- find & replace
+
+    /**
+     * Replace across the whole book. Returns how many occurrences changed, so the UI
+     * can say "23 replaced" instead of quietly doing something large.
+     */
+    fun replaceAll(bookId: String, find: String, replace: String, matchCase: Boolean): Int {
+        if (find.isEmpty()) return 0
+        var count = 0
+        val before = _ink.value.book(bookId) ?: return 0
+        // Snapshot every chapter that will change before touching it.
+        mutateBook(bookId) { book ->
+            val changed = book.chapters.map { chapter ->
+                val regex = Regex(Regex.escape(find), if (matchCase) emptySet() else setOf(RegexOption.IGNORE_CASE))
+                val hits = regex.findAll(chapter.body).count()
+                if (hits == 0) chapter else {
+                    count += hits
+                    chapter.copy(body = regex.replace(chapter.body, Regex.escapeReplacement(replace)))
+                }
+            }
+            book.copy(chapters = changed)
+        }
+        if (count > 0) {
+            before.chapters.forEach { model ->
+                val after = _ink.value.book(bookId)?.chapter(model.id) ?: return@forEach
+                if (after.body != model.body) {
+                    mutateBook(bookId) { book ->
+                        book.copy(snapshots = book.snapshots + com.inkwell.app.data.Snapshot(
+                            chapterId = model.id, body = model.body, words = model.words,
+                            manual = true
+                        ))
+                    }
+                }
+            }
+        }
+        return count
+    }
+
     // ------------------------------------------------------------ snapshots
 
     /**
@@ -234,6 +315,14 @@ class InkModel(app: Application) : AndroidViewModel(app) {
             append(chapter.body.trim()).append("\n\n")
         }
         append("— ").append(countWords(book.chapters.joinToString("\n\n") { it.body }).let { "${it} words" })
+    }
+
+    fun epub(book: Book): ByteArray = com.inkwell.app.data.Exporters.epub(book)
+    fun docx(book: Book): ByteArray = com.inkwell.app.data.Exporters.docx(book)
+
+    fun fileName(book: Book, extension: String): String {
+        val safe = book.title.replace(Regex("[^\\p{L}\\p{N} _-]"), "").trim().ifBlank { "book" }
+        return "$safe.$extension"
     }
 
     fun fileName(book: Book, markdown: Boolean): String {

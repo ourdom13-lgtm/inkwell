@@ -33,6 +33,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.IosShare
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.People
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.Visibility
@@ -68,6 +69,7 @@ import com.inkwell.app.data.grouped
 import com.inkwell.app.data.tr
 import com.inkwell.app.ui.components.CircleAction
 import com.inkwell.app.ui.components.ExportSheet
+import com.inkwell.app.ui.components.CastSheet
 import com.inkwell.app.ui.components.HistorySheet
 import com.inkwell.app.ui.components.WordBar
 import com.inkwell.app.ui.components.manuscriptStyle
@@ -99,13 +101,14 @@ fun WriteScreen(
     chapter: Chapter,
     dirty: Boolean,
     onBack: () -> Unit,
-    onExport: (markdown: Boolean) -> Unit
+    onExport: (format: String) -> Unit
 ) {
     var title by remember(chapter.id) { mutableStateOf(chapter.title) }
     var body by remember(chapter.id) { mutableStateOf(TextFieldValue(chapter.body)) }
     var showChrome by remember { mutableStateOf(true) }
     var menu by remember { mutableStateOf(false) }
     var history by remember { mutableStateOf(false) }
+    var cast by remember { mutableStateOf(false) }
     var export by remember { mutableStateOf(false) }
     val sessionStart = remember(chapter.id) { chapter.words }
     val focus = remember { FocusRequester() }
@@ -180,6 +183,9 @@ fun WriteScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .7f)
                         )
                     }
+                    // The cast is one tap away, so a writer never has to leave the
+                    // chapter to remember who someone is.
+                    CircleAction(Icons.Rounded.People, tr("Characters"), { cast = true })
                     CircleAction(Icons.Rounded.Visibility, tr("Focus mode"), { showChrome = false })
                     Box {
                         CircleAction(Icons.Rounded.MoreVert, tr("Book options"), { menu = true })
@@ -319,6 +325,8 @@ fun WriteScreen(
         }
     }
 
+    if (cast) CastSheet(book, { cast = false })
+
     if (history) {
         HistorySheet(
             snapshots = book.snapshots.filter { it.chapterId == chapter.id },
@@ -330,7 +338,7 @@ fun WriteScreen(
             }
         )
     }
-    if (export) ExportSheet({ export = false }) { md -> export = false; onExport(md) }
+    if (export) ExportSheet({ export = false }) { format -> export = false; onExport(format) }
 }
 
 private const val SNAPSHOT_EVERY_MS = 10 * 60 * 1000L

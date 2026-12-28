@@ -13,10 +13,16 @@ fun newId(): String = UUID.randomUUID().toString()
  * its identity so snapshots stay attached to it.
  */
 @Serializable
+enum class Status(val label: String) { Draft("Draft"), Revised("Revised"), Done("Done") }
+
+@Serializable
 data class Chapter(
     val id: String = newId(),
     val title: String = "",
     val body: String = "",
+    /** One line of what happens here — the outline is built from these. */
+    val synopsis: String = "",
+    val status: Status = Status.Draft,
     val order: Int = 0,
     val updated: Long = System.currentTimeMillis()
 ) {
@@ -38,6 +44,27 @@ data class Snapshot(
     val manual: Boolean = false
 )
 
+/**
+ * A person in the manuscript. Deliberately not a wiki: name, role, one line you can
+ * read while writing, and somewhere to keep longer notes.
+ */
+@Serializable
+data class Character(
+    val id: String = newId(),
+    val name: String = "",
+    val role: String = "",
+    val summary: String = "",
+    val notes: String = ""
+)
+
+@Serializable
+data class Place(
+    val id: String = newId(),
+    val name: String = "",
+    val summary: String = "",
+    val notes: String = ""
+)
+
 @Serializable
 data class Book(
     val id: String = newId(),
@@ -48,11 +75,14 @@ data class Book(
     val created: Long = System.currentTimeMillis(),
     val updated: Long = System.currentTimeMillis(),
     val chapters: List<Chapter> = emptyList(),
-    val snapshots: List<Snapshot> = emptyList()
+    val snapshots: List<Snapshot> = emptyList(),
+    val characters: List<Character> = emptyList(),
+    val places: List<Place> = emptyList()
 ) {
     val words: Int get() = chapters.sumOf { it.words }
     val sorted: List<Chapter> get() = chapters.sortedBy { it.order }
     fun chapter(id: String): Chapter? = chapters.firstOrNull { it.id == id }
+    val done: Int get() = chapters.count { it.status == Status.Done }
     val progress: Float get() = if (goal <= 0) 0f else (words.toFloat() / goal).coerceIn(0f, 1f)
 }
 
@@ -147,7 +177,24 @@ fun demoInk(): Ink = Ink(
                     body = "He drove like the road owed him money.\n\n\"You are writing about the " +
                         "temple,\" he said, not asking."
                 ),
-                Chapter(title = "", order = 2)
+                Chapter(
+                    title = "", order = 2, synopsis = "Sopheak arrives, and the temple is not what she expected.",
+                    status = Status.Draft
+                )
+            ),
+            characters = listOf(
+                Character(
+                    name = "Sopheak", role = "Protagonist",
+                    summary = "Thirty-one, runs her mother's flower shop. Counts things when she is afraid."
+                ),
+                Character(
+                    name = "The driver", role = "Guide",
+                    summary = "Never gives his name. Knows the road and the temple's real history."
+                )
+            ),
+            places = listOf(
+                Place(name = "The night market", summary = "Where the story opens, before dawn."),
+                Place(name = "Angkor", summary = "Arrived at with wrong expectations; the turning point.")
             )
         )
     )

@@ -1,0 +1,161 @@
+package com.inkwell.app
+
+import android.content.Intent
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
+import com.inkwell.app.data.Book
+import com.inkwell.app.data.Lang
+import com.inkwell.app.data.tr
+import com.inkwell.app.perf.TrackSmoothness
+import com.inkwell.app.ui.components.EdgeBack
+import com.inkwell.app.ui.screens.BookScreen
+import com.inkwell.app.ui.screens.LibraryScreen
+import com.inkwell.app.ui.screens.SettingsScreen
+import com.inkwell.app.ui.screens.WriteScreen
+import com.inkwell.app.ui.theme.AgonAppTheme
+import com.inkwell.app.viewmodel.InkModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+
+@Serializable private object LibraryRoute
+@Serializable private data class BookRoute(val id: String)
+@Serializable private data class WriteRoute(val bookId: String, val chapterId: String)
+@Serializable private object SettingsRoute
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent {
+            val model: InkModel = viewModel()
+            val ink by model.ink.collectAsState()
+            val loaded by model.loaded.collectAsState()
+            val dirty by model.dirty.collectAsState()
+            val options = ink.options
+            val dark = when (options.appearance) {
+                com.inkwell.app.data.Appearance.Light -> false
+                com.inkwell.app.data.Appearance.Dark -> true
+                com.inkwell.app.data.Appearance.System -> androidx.compose.foundation.isSystemInDarkTheme()
+            }
+            // The language is read by every tr() call, so it has to be set before
+            // anything composes a string.
+            Lang.mode = options.language
+            AgonAppTheme(darkTheme = dark) {
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    Box(Modifier.fillMaxSize().safeDrawingPadding()) {
+                        if (loaded) Inkwell(model, dirty)
+                    }
+                }
+            }
+        }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // Whatever is in memory is on disk before the process can be killed.
+        (androidx.lifecycle.ViewModelProvider(this)[InkModel::class.java]).flush()
+    }
+}
+
+@Composable
+private fun Inkwell(model: InkModel, dirty: Boolean) {
+    val nav = rememberNavController()
+    val ink by model.ink.collectAsState()
+    val context = LocalContext.current
+
+    // Export goes through the system file picker: no storage permission, and the
+    // writer chooses where the manuscript lands.
+    var pendingExport by remember { mutableStateOf<Pair<String, String>?>(null) }
+    val createFile = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument(mimeType = "text/plain")
+    ) { uri ->
+        val payload = pendingExport
+        pendingExport = null
+        if (uri != null && payload != null) {
+            runCatching {
+                context.contentResolver.openOutputStream(uri)?.use { out ->
+                    out.write(payload.second.toByteArray())
+                }
+            }
+        }
+    }
+    fun export(text: String, name: String) {
+        pendingExport = name to text
+        createFile.launch(name)
+    }
+
+    NavHost(navController = nav, startDestination = LibraryRoute) {
+        composable<LibraryRoute> {
+            TrackSmoothness("library")
+            LibraryScreen(
+                model = model,
+                books = ink.books.sortedByDescending { it.updated },
+                onOpen = { book -> nav.navigate(BookRoute(book.id)) },
+                onSettings = { nav.navigate(SettingsRoute) }
+            )
+        }
+        composable<BookRoute> { entry ->
+            val id = entry.toRoute<BookRoute>().id
+            val book = ink.book(id) ?: return@composable
+            TrackSmoothness("book")
+            EdgeBack(onBack = { nav.popBackStack() }) {
+                BookScreen(
+                    model = model,
+                    book = book,
+                    onBack = { nav.popBackStack() },
+                    onOpenChapter = { chapter -> nav.navigate(WriteRoute(book.id, chapter.id)) },
+                    onExport = { markdown ->
+                        export(model.exportText(book, markdown), model.fileName(book, markdown))
+                    }
+                )
+            }
+        }
+        composable<WriteRoute> { entry ->
+            val route = entry.toRoute<WriteRoute>()
+            val book = ink.book(route.bookId) ?: return@composable
+            val chapter = book.chapter(route.chapterId) ?: return@composable
+            TrackSmoothness("write")
+            WriteScreen(
+                model = model,
+                book = book,
+                chapter = chapter,
+                dirty = dirty,
+                onBack = { nav.popBackStack() },
+                onExport = { markdown ->
+                    val single = book.copy(chapters = listOf(chapter))
+                    export(model.exportText(single, markdown), model.fileName(single, markdown))
+                }
+            )
+        }
+        composable<SettingsRoute> {
+            TrackSmoothness("settings")
+            SettingsScreen(ink.options, onBack = { nav.popBackStack() }) { block ->
+                model.setOptions(block)
+            }
+        }
+    }
+}

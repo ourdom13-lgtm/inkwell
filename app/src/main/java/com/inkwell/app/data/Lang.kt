@@ -1,0 +1,123 @@
+package com.inkwell.app.data
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import java.util.Locale
+import kotlinx.serialization.Serializable
+
+@Serializable
+enum class Language(val label: String) {
+    System("System"),
+    English("English"),
+    Khmer("ខ្មែរ")
+}
+
+/**
+ * Every user-facing string in the app passes through [tr]: the English text is
+ * the key, and [KH] holds the Khmer wording. Keeping the pair together means a
+ * screen reads naturally in the code and a translator only has to fill in one
+ * file — no string ids to hunt down, and no way to reference a missing key.
+ *
+ * Language is picked from the Setting, falling back to the device language.
+ */
+object Lang {
+    /**
+     * Set from the notebook options before the UI is composed. Backed by a
+     * snapshot state so every screen that called [t] redraws when it changes.
+     */
+    var mode: Language by mutableStateOf(Language.System)
+
+    fun khmer(): Boolean = when (mode) {
+        Language.English -> false
+        Language.Khmer -> true
+        Language.System -> Locale.getDefault().language == "km"
+    }
+
+    /** Numbers in Khmer still read better with Western digits. */
+    fun t(en: String): String = if (khmer()) KH[en] ?: en else en
+
+    val translated: Int get() = KH.size
+
+    private val KH: Map<String, String> = mapOf(
+        // ---- library
+        "Books" to "សៀវភៅ",
+        "New book" to "សៀវភៅថ្មី",
+        "Untitled book" to "សៀវភៅគ្មានឈ្មោះ",
+        "Untitled chapter" to "ជំពូកគ្មានឈ្មោះ",
+        "Start a book" to "ចាប់ផ្ដើមសៀវភៅ",
+        "Every story starts with one chapter." to "រឿងរ៉ាវទាំងអស់ចាប់ផ្ដើមពីជំពូកមួយ។",
+        "Title" to "ចំណងជើង",
+        "Author" to "អ្នកនិពន្ធ",
+        "Optional" to "មិនចាំបាច់",
+        "Create" to "បង្កើត",
+        "Cancel" to "បោះបង់",
+        "Save" to "រក្សាទុក",
+        "Done" to "រួចរាល់",
+        "Delete" to "លុប",
+        "Rename" to "ប្ដូរឈ្មោះ",
+        "Open" to "បើក",
+
+        // ---- book
+        "Chapters" to "ជំពូក",
+        "New chapter" to "ជំពូកថ្មី",
+        "words" to "ពាក្យ",
+        "chapter" to "ជំពូក",
+        "chapters" to "ជំពូក",
+        "Move up" to "ផ្លាស់ឡើងលើ",
+        "Move down" to "ផ្លាស់ចុះក្រោម",
+        "Book options" to "ជម្រើសសៀវភៅ",
+        "Set a word goal" to "កំណត់គោលដៅពាក្យ",
+        "Goal" to "គោលដៅ",
+        "No goal" to "គ្មានគោលដៅ",
+        "Delete book" to "លុបសៀវភៅ",
+        "Delete this book and all its chapters?" to "លុបសៀវភៅនេះ និងជំពូកទាំងអស់របស់វា?",
+        "This cannot be undone." to "មិនអាចត្រឡប់វិញបានទេ។",
+
+        // ---- writing
+        "Write" to "សរសេរ",
+        "Chapter title" to "ចំណងជើងជំពូក",
+        "Start writing…" to "ចាប់ផ្ដើមសរសេរ…",
+        "Focus mode" to "របៀបផ្ដោតអារម្មណ៍",
+        "Leave focus" to "ចាកចេញពីការផ្ដោត",
+        "Saved" to "បានរក្សាទុក",
+        "Saving…" to "កំពុងរក្សាទុក…",
+        "Back" to "ត្រឡប់",
+        "Read time" to "ពេលអាន",
+        "min" to "នាទី",
+
+        // ---- history and export
+        "History" to "ប្រវត្តិ",
+        "Snapshots" to "ច្បាប់ចម្លង",
+        "Take a snapshot" to "ថតច្បាប់ចម្លង",
+        "No snapshots yet." to "មិនមានច្បាប់ចម្លងទេ។",
+        "Restore this version" to "ស្ដារកំណែនេះ",
+        "Restore" to "ស្ដារ",
+        "Restoring replaces the chapter text. A snapshot of the current text is kept first." to
+            "ការស្ដារនឹងជំនួសអត្ថបទជំពូក។ ច្បាប់ចម្លងនៃអត្ថបទបច្ចុប្បន្នត្រូវបានរក្សាទុកជាមុន។",
+        "Export" to "នាំចេញ",
+        "Export book" to "នាំចេញសៀវភៅ",
+        "Export chapter" to "នាំចេញជំពូក",
+        "Plain text" to "អត្ថបទធម្មតា",
+        "Markdown" to "ម៉ាកដាវន៍",
+        "Exported" to "បាននាំចេញ",
+        "Couldn’t export" to "មិនអាចនាំចេញបានទេ",
+
+        // ---- settings
+        "Settings" to "ការកំណត់",
+        "Language" to "ភាសា",
+        "Appearance" to "រូបរាង",
+        "System" to "តាមឧបករណ៍",
+        "Light" to "ភ្លឺ",
+        "Dark" to "ងងឹត",
+        "English" to "អង់គ្លេស",
+        "Khmer" to "ខ្មែរ",
+        "Daily goal" to "គោលដៅប្រចាំថ្ងៃ",
+        "About" to "អំពី",
+        "Offline. No account. Your words stay on this device." to
+            "ដំណើរការក្រៅបណ្ដាញ។ គ្មានគណនី។ ពាក្យរបស់អ្នកនៅលើឧបករណ៍នេះ។"
+    )
+}
+
+/** Shorthand at the call sites: `tr("Notes")`. */
+fun tr(en: String): String = Lang.t(en)

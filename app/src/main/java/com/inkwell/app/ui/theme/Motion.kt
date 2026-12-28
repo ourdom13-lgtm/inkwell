@@ -123,7 +123,6 @@ fun <T> reducedFade(): TweenSpec<T> = tween(durationMillis = 150, easing = ExpoO
  * and gentler animations, not none: every call site keeps its fade and drops its
  * movement.
  */
-@Composable
 /** Set from the writer's settings; null means follow the system. */
 val LocalMotionOverride = staticCompositionLocalOf<Boolean?> { null }
 

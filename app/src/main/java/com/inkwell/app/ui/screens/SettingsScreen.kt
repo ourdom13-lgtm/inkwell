@@ -175,7 +175,7 @@ fun SettingsScreen(
             // ----------------------------------------------------------- language
             Section(tr("Language"))
             ChoiceRow(
-                options.language, Language.entries, { tr(it.label()) },
+                options.language, Language.entries, { tr(it.label) },
                 { onChange { o -> o.copy(language = it) } }
             )
 

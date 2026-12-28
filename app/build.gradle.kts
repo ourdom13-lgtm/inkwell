@@ -14,8 +14,8 @@ android {
         applicationId = "com.inkwell.app"
         minSdk = 24
         targetSdk = 36
-        versionCode = (System.getenv("APP_VERSION_CODE") ?: "1").toInt()
-        versionName = System.getenv("APP_VERSION_NAME") ?: "1.0"
+        versionCode = (System.getenv("APP_VERSION_CODE") ?: "10000").toInt()
+        versionName = System.getenv("APP_VERSION_NAME") ?: "1.0.0"
     }
 
     // Sideload key: this keystore is committed on purpose so every build (local and

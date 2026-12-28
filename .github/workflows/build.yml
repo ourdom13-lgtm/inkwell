@@ -30,6 +30,21 @@ jobs:
           java-version: "17"
           cache: gradle
 
+      # The version the app reports has to be the tag, or every install claims to be
+      # the same build and nobody can tell what is on their phone.
+      - name: Version from tag
+        run: |
+          set -e
+          TAG="${GITHUB_REF_NAME}"
+          if [[ "$TAG" =~ ^v?([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+            MAJOR="${BASH_REMATCH[1]}"; MINOR="${BASH_REMATCH[2]}"; PATCH="${BASH_REMATCH[3]}"
+            echo "APP_VERSION_NAME=${MAJOR}.${MINOR}.${PATCH}" >> "$GITHUB_ENV"
+            echo "APP_VERSION_CODE=$((MAJOR * 10000 + MINOR * 100 + PATCH))" >> "$GITHUB_ENV"
+          else
+            echo "APP_VERSION_NAME=1.0.0-dev" >> "$GITHUB_ENV"
+            echo "APP_VERSION_CODE=1" >> "$GITHUB_ENV"
+          fi
+
       - name: Unit tests
         run: ./gradlew testDebugUnitTest --no-daemon
 

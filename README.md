@@ -14,6 +14,18 @@ Built in the open, phased — see [ROADMAP.md](ROADMAP.md).
 
 CI builds a debug APK on every push and publishes it on tags.
 
+## What v1.0 holds
+
+Library → book → **Overview** / **Plot** / **Bible** / **Timeline** / **Map**, and a
+manuscript editor that saves on every keystroke.
+
+- **Plot**: tension across chapters, 1–5, drawn as an arc; the chapter's one-line
+  synopsis and draft/revised/done status sit under it.
+- **Bible**: characters, extras (walk-ons), props, themes, places. Colour labels come
+  from the three colours the app already owns.
+- **Timeline**: events in story time with free-text time labels, in a reorderable rail.
+- **Map**: places as pins, dragged wherever they belong on the book's own map.
+
 ## Design notes
 
 - **Chapters, not documents.** The chapter is the unit a novel is written in.

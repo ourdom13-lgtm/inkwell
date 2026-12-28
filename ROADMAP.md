@@ -35,8 +35,20 @@ language was not taken: the cream palette, DM Sans and the manuscript type stay 
 - Scene breakdown inside a chapter (a chapter is rarely one scene)
 - Search inside the library and inside a book's text
 
-## v0.4 — finish and ship
+## v1.0 — the plotting suite (shipped)
+- **Bible**: characters, extras, props, themes and places in one place, with a plus on
+  every section
+- **Timeline**: events in story time, free-text time labels, reorderable, pinnable to
+  a chapter
+- **Plot**: the tension arc drawn from each chapter's own 1–5, with the outline and
+  status underneath — the old Outline tab folded in here
+- **Map**: the book's own map, pins dragged into place, unplaced places laid out on a
+  ring so the map is never empty
+
+## v1.1 — finish and ship
 - Print-ready PDF via Android's print framework
+- Scene breakdown inside a chapter (a chapter is rarely one scene)
+- Drag to reorder chapters and bible entries (up/down today)
 - Front matter: title page, dedication, copyright
 - Cover image per book
 - Typesetting options: measure width, line spacing, paragraph style, justified text

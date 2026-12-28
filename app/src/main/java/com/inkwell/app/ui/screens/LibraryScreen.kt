@@ -42,6 +42,7 @@ import com.inkwell.app.data.tr
 import com.inkwell.app.ui.components.CircleAction
 import com.inkwell.app.ui.components.EmptyState
 import com.inkwell.app.ui.components.InkField
+import com.inkwell.app.ui.components.NewBookSheet
 import com.inkwell.app.ui.components.PillButton
 import com.inkwell.app.ui.components.WordBar
 import com.inkwell.app.ui.components.pageMargin
@@ -218,7 +219,7 @@ private val bookTints = listOf(
 )
 
 private fun bookTint(id: String): Color =
-    bookTints[(id.hashCode().absoluteValue()) % bookTints.size]
+    bookTints[id.hashCode().absoluteValue % bookTints.size]
 
 private val Int.absoluteValue: Int get() = if (this < 0) -this else this
 

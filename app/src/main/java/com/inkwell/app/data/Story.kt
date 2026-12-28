@@ -110,7 +110,7 @@ fun countWords(text: String): Int {
 
 private val WHITESPACE = Regex("\\s+")
 private fun isKhmer(c: Char): Boolean = c.code in 0x1780..0x17FF || c.code in 0x19E0..0x19FF
-private fun isKhmerVowelOrMark(c: Char): Boolean = c.code in 0x17B4..0x17D3 || c.code == '\u17D2'
+private fun isKhmerVowelOrMark(c: Char): Boolean = c.code in 0x17B4..0x17D3 || c == '\u17D2'
 
 /** "24,180" — grouped the way a writer reads a word count. */
 fun Int.grouped(): String {

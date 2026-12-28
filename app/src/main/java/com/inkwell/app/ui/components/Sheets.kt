@@ -41,6 +41,8 @@ import com.inkwell.app.data.Snapshot
 import com.inkwell.app.data.Status
 import com.inkwell.app.data.grouped
 import com.inkwell.app.data.tr
+import com.inkwell.app.ui.theme.Heart
+import com.inkwell.app.ui.theme.Sun
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale

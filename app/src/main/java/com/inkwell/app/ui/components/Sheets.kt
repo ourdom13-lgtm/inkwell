@@ -541,6 +541,7 @@ fun RelationSheet(
     InkSheet(onDismiss) {
         SheetTitle(if (initial != null) tr("Relations") else tr("Add relation"), onDismiss)
 
+        @Composable
         fun picker(title: String, selected: String, onPick: (String) -> Unit, exclude: String) {
             Text(
                 title.uppercase(), style = MaterialTheme.typography.labelSmall,

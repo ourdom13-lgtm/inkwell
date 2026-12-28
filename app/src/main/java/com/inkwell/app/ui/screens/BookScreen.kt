@@ -2,6 +2,7 @@ package com.inkwell.app.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.foundation.clickable
@@ -1264,7 +1265,7 @@ private fun RelationsView(
                                     val to = Offset(b.x * size.width, b.y * size.height)
                                     val stroke = 1.4.dp.toPx()
                                     drawLine(
-                                        colour = colour, start = from, end = to, strokeWidth = stroke,
+                                        color = colour, start = from, end = to, strokeWidth = stroke,
                                         pathEffect = PathEffect.dashPathEffect(
                                             floatArrayOf(6.dp.toPx(), 5.dp.toPx())
                                         )

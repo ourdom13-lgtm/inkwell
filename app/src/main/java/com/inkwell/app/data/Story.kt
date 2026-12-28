@@ -23,6 +23,8 @@ data class Chapter(
     /** One line of what happens here — the outline is built from these. */
     val synopsis: String = "",
     val status: Status = Status.Draft,
+    /** 1 calm … 5 peak. 0 means the writer has not set it. Drawn as the plot arc. */
+    val tension: Int = 0,
     val order: Int = 0,
     val updated: Long = System.currentTimeMillis()
 ) {
@@ -56,7 +58,9 @@ data class Character(
     val summary: String = "",
     val notes: String = "",
     /** 0 none, 1 sun, 2 heart — colour-coding with the colours we already own. */
-    val tint: Int = 0
+    val tint: Int = 0,
+    /** A walk-on: named so the prose stays consistent, not someone the book follows. */
+    val minor: Boolean = false
 )
 
 @Serializable
@@ -65,7 +69,41 @@ data class Place(
     val name: String = "",
     val summary: String = "",
     val notes: String = "",
+    val tint: Int = 0,
+    /** Position on the book's own map, 0..1 across and down. Negative means unplaced. */
+    val x: Float = -1f,
+    val y: Float = -1f
+)
+
+/** An object the story turns on: the ring, the letter, the knife in the drawer. */
+@Serializable
+data class Prop(
+    val id: String = newId(),
+    val name: String = "",
+    val summary: String = "",
+    val notes: String = "",
     val tint: Int = 0
+)
+
+/** What the book is arguing. Name is the idea, statement is how the story makes it. */
+@Serializable
+data class Theme(
+    val id: String = newId(),
+    val name: String = "",
+    val statement: String = "",
+    val notes: String = ""
+)
+
+/** One thing that happens, in story order. Optionally pinned to a chapter. */
+@Serializable
+data class Event(
+    val id: String = newId(),
+    val title: String = "",
+    /** Free text, because fiction time is not a date: "Day three, before dawn". */
+    val whenLabel: String = "",
+    val summary: String = "",
+    val chapterId: String = "",
+    val order: Int = 0
 )
 
 @Serializable
@@ -81,6 +119,9 @@ data class Book(
     val snapshots: List<Snapshot> = emptyList(),
     val characters: List<Character> = emptyList(),
     val places: List<Place> = emptyList(),
+    val props: List<Prop> = emptyList(),
+    val themes: List<Theme> = emptyList(),
+    val events: List<Event> = emptyList(),
     /** What the whole book is about, in the writer's own words. */
     val synopsis: String = ""
 ) {
@@ -94,6 +135,29 @@ data class Book(
 
     /** Silent reading of 240 words a minute, rounded up, in minutes. */
     val readingMinutes: Int get() = ((words + 239) / 240)
+
+    val cast: List<Character> get() = characters.filterNot { it.minor }
+    val extras: List<Character> get() = characters.filter { it.minor }
+    val sortedEvents: List<Event> get() = events.sortedBy { it.order }
+
+    /**
+     * Places with a position, giving anything the writer has not placed yet a spot on
+     * a ring, so the map is never an empty grid when there is something to show.
+     */
+    val placedPlaces: List<Place>
+        get() = places.mapIndexed { index, place ->
+            if (place.x >= 0f && place.y >= 0f) place
+            else {
+                val angle = (index.toFloat() / places.size.coerceAtLeast(1)) * 2f * Math.PI.toFloat()
+                place.copy(
+                    x = 0.5f + kotlin.math.cos(angle) * 0.3f,
+                    y = 0.5f + kotlin.math.sin(angle) * 0.3f
+                )
+            }
+        }
+
+    /** The plot arc, in reading order. Unset tension sits at three: not a claim, a gap. */
+    val plotArc: List<Int> get() = sorted.map { if (it.tension == 0) 3 else it.tension }
     val progress: Float get() = if (goal <= 0) 0f else (words.toFloat() / goal).coerceIn(0f, 1f)
 }
 
@@ -205,9 +269,28 @@ fun demoInk(): Ink = Ink(
                     summary = "Never gives his name. Knows the road and the temple's real history."
                 )
             ),
+            props = listOf(
+                Prop(
+                    name = "Her mother's key", tint = 1,
+                    summary = "Opens the shop, and nothing else. She keeps testing that."
+                )
+            ),
+            themes = listOf(
+                Theme(
+                    name = "Inheritance", statement = "What a mother hands down is not always wanted."
+                )
+            ),
+            events = listOf(
+                Event(title = "The bus leaves", whenLabel = "Day one, before dawn", order = 0,
+                    summary = "Sopheak leaves without telling anyone."),
+                Event(title = "The driver tells the wrong story", whenLabel = "Day one, noon", order = 1,
+                    summary = "First lie, and the one the ending turns on.")
+            ),
             places = listOf(
-                Place(name = "The night market", summary = "Where the story opens, before dawn."),
-                Place(name = "Angkor", summary = "Arrived at with wrong expectations; the turning point.")
+                Place(name = "The night market", summary = "Where the story opens, before dawn.",
+                    x = 0.24f, y = 0.3f),
+                Place(name = "Angkor", summary = "Arrived at with wrong expectations; the turning point.",
+                    x = 0.66f, y = 0.62f)
             )
         )
     )

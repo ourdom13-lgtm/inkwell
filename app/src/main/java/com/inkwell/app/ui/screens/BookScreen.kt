@@ -45,11 +45,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import com.inkwell.app.data.Book
 import com.inkwell.app.data.Character
 import com.inkwell.app.data.Chapter
+import com.inkwell.app.data.Event
 import com.inkwell.app.data.Place
+import com.inkwell.app.data.Prop
+import com.inkwell.app.data.Theme
 import com.inkwell.app.data.Status
 import com.inkwell.app.data.grouped
 import com.inkwell.app.data.tr
@@ -58,16 +69,19 @@ import com.inkwell.app.ui.components.CharacterSheet
 import com.inkwell.app.ui.components.CircleAction
 import com.inkwell.app.ui.components.ConfirmSheet
 import com.inkwell.app.ui.components.ExportSheet
+import com.inkwell.app.ui.components.EventSheet
 import com.inkwell.app.ui.components.FindReplaceSheet
 import com.inkwell.app.ui.components.GoalSheet
 import com.inkwell.app.ui.components.InkField
 import com.inkwell.app.ui.components.InkSheet
 import com.inkwell.app.ui.components.PillButton
 import com.inkwell.app.ui.components.PlaceSheet
+import com.inkwell.app.ui.components.PropSheet
 import com.inkwell.app.ui.components.RenameBookSheet
 import com.inkwell.app.ui.components.Segmented
 import com.inkwell.app.ui.components.SheetTitle
 import com.inkwell.app.ui.components.SynopsisSheet
+import com.inkwell.app.ui.components.ThemeSheet
 import com.inkwell.app.ui.components.WordBar
 import com.inkwell.app.ui.components.WordLine
 import com.inkwell.app.ui.components.pageMargin
@@ -79,7 +93,7 @@ import com.inkwell.app.ui.theme.pressScale
 import com.inkwell.app.viewmodel.InkModel
 
 private enum class Tab(val label: String) {
-    Overview("Overview"), Outline("Outline"), Cast("Characters"), Places("Places")
+    Overview("Overview"), Plot("Plot"), Bible("Bible"), Timeline("Timeline"), Map("Map")
 }
 
 @Composable
@@ -107,6 +121,12 @@ fun BookScreen(
     var newCharacter by remember { mutableStateOf(false) }
     var editingPlace by remember { mutableStateOf<Place?>(null) }
     var newPlace by remember { mutableStateOf(false) }
+    var editingProp by remember { mutableStateOf<Prop?>(null) }
+    var newProp by remember { mutableStateOf(false) }
+    var editingTheme by remember { mutableStateOf<Theme?>(null) }
+    var newTheme by remember { mutableStateOf(false) }
+    var editingEvent by remember { mutableStateOf<Event?>(null) }
+    var newEvent by remember { mutableStateOf(false) }
 
     Column(Modifier.fillMaxSize()) {
         Row(
@@ -194,20 +214,31 @@ fun BookScreen(
                 onDelete = { confirmDeleteChapter = it },
                 onEditSynopsis = { editSynopsis = true }
             )
-            Tab.Outline -> OutlineList(
+            Tab.Plot -> PlotView(
                 model, book, margin,
-                onEdit = { synopsisFor = it },
+                onEditSynopsis = { synopsisFor = it },
                 onOpen = onOpenChapter
             )
-            Tab.Cast -> CharacterList(
+            Tab.Bible -> BibleList(
                 model, book, margin,
-                onEdit = { editingCharacter = it },
-                onAdd = { newCharacter = true }
+                onCharacter = { editingCharacter = it },
+                onNewCharacter = { newCharacter = true },
+                onPlace = { editingPlace = it },
+                onNewPlace = { newPlace = true },
+                onProp = { editingProp = it },
+                onNewProp = { newProp = true },
+                onTheme = { editingTheme = it },
+                onNewTheme = { newTheme = true }
             )
-            Tab.Places -> PlaceList(
+            Tab.Timeline -> TimelineList(
                 model, book, margin,
-                onEdit = { editingPlace = it },
-                onAdd = { newPlace = true }
+                onEdit = { editingEvent = it },
+                onAdd = { newEvent = true }
+            )
+            Tab.Map -> MapView(
+                model, book, margin,
+                onEditPlace = { editingPlace = it },
+                onNewPlace = { newPlace = true }
             )
         }
     }
@@ -280,6 +311,36 @@ fun BookScreen(
     }
     if (newPlace) {
         PlaceSheet(null, { newPlace = false }, { model.savePlace(book.id, it); newPlace = false })
+    }
+    if (newProp) {
+        PropSheet(null, { newProp = false }, { model.saveProp(book.id, it); newProp = false })
+    }
+    editingProp?.let { prop ->
+        PropSheet(
+            prop, { editingProp = null },
+            onSave = { model.saveProp(book.id, it); editingProp = null },
+            onDelete = { model.deleteProp(book.id, prop.id); editingProp = null }
+        )
+    }
+    if (newTheme) {
+        ThemeSheet(null, { newTheme = false }, { model.saveTheme(book.id, it); newTheme = false })
+    }
+    editingTheme?.let { theme ->
+        ThemeSheet(
+            theme, { editingTheme = null },
+            onSave = { model.saveTheme(book.id, it); editingTheme = null },
+            onDelete = { model.deleteTheme(book.id, theme.id); editingTheme = null }
+        )
+    }
+    if (newEvent) {
+        EventSheet(null, book.sorted, { newEvent = false }, { model.saveEvent(book.id, it); newEvent = false })
+    }
+    editingEvent?.let { event ->
+        EventSheet(
+            event, book.sorted, { editingEvent = null },
+            onSave = { model.saveEvent(book.id, it); editingEvent = null },
+            onDelete = { model.deleteEvent(book.id, event.id); editingEvent = null }
+        )
     }
     editingPlace?.let { place ->
         PlaceSheet(
@@ -527,94 +588,6 @@ private fun StatusDot(status: Status) {
     Box(Modifier.size(7.dp).clip(CircleShape).background(color))
 }
 
-// -------------------------------------------------------------------- outline
-
-@Composable
-private fun OutlineList(
-    model: InkModel,
-    book: Book,
-    margin: androidx.compose.ui.unit.Dp,
-    onEdit: (Chapter) -> Unit,
-    onOpen: (Chapter) -> Unit
-) {
-    LazyColumn(
-        Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = margin, end = margin, top = 10.dp, bottom = 40.dp)
-    ) {
-        items(book.sorted, key = { it.id }) { chapter ->
-            val index = book.sorted.indexOf(chapter)
-            Column(
-                Modifier.fillMaxWidth()
-                    .clip(RoundedCornerShape(20.dp))
-                    .clickable { onEdit(chapter) }
-                    .background(MaterialTheme.colorScheme.surfaceContainer)
-                    .padding(16.dp)
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        (index + 1).toString().padStart(2, '0'),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(Modifier.size(10.dp))
-                    Text(
-                        chapter.title.ifBlank { tr("Untitled chapter") },
-                        style = MaterialTheme.typography.titleSmall, maxLines = 1,
-                        overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)
-                    )
-                    StatusChip(chapter.status)
-                }
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    chapter.synopsis.ifBlank { tr("What happens in this chapter?") },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = if (chapter.synopsis.isBlank())
-                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .6f)
-                    else MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(Modifier.height(10.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        "${chapter.words.grouped()} ${tr("words")}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Text(
-                        "·",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .5f)
-                    )
-                    Text(
-                        tr("Open"), style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.clickable { onOpen(chapter) }
-                    )
-                    Spacer(Modifier.weight(1f))
-                    Text(
-                        "↑", style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(
-                            alpha = if (index > 0) 1f else .25f
-                        ),
-                        modifier = Modifier.clickable(enabled = index > 0) {
-                            model.moveChapter(book.id, chapter.id, up = true)
-                        }
-                    )
-                    Text(
-                        "↓", style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(
-                            alpha = if (index < book.chapters.size - 1) 1f else .25f
-                        ),
-                        modifier = Modifier.clickable(enabled = index < book.chapters.size - 1) {
-                            model.moveChapter(book.id, chapter.id, up = false)
-                        }
-                    )
-                }
-            }
-            Spacer(Modifier.height(10.dp))
-        }
-    }
-}
-
 @Composable
 private fun StatusChip(status: Status) {
     val done = status == Status.Done
@@ -637,14 +610,191 @@ private fun tintColour(tint: Int, alpha: Float) = when (tint) {
     else -> MaterialTheme.colorScheme.onSurface.copy(alpha = .18f)
 }
 
-// ---------------------------------------------------------- people and places
-
 @Composable
-private fun CharacterList(
+private fun tintColour(tint: Int, alpha: Float) = when (tint) {
+    1 -> Sun.copy(alpha = alpha)
+    2 -> Heart.copy(alpha = alpha)
+    else -> MaterialTheme.colorScheme.onSurface.copy(alpha = .18f)
+}
+
+/**
+ * The bible: everyone and everything the book has to keep consistent. Sections rather
+ * than tabs, because flicking between categories is the whole point of a bible.
+ */
+@Composable
+private fun BibleList(
     model: InkModel,
     book: Book,
     margin: androidx.compose.ui.unit.Dp,
-    onEdit: (Character) -> Unit,
+    onCharacter: (Character) -> Unit,
+    onNewCharacter: () -> Unit,
+    onPlace: (Place) -> Unit,
+    onNewPlace: () -> Unit,
+    onProp: (Prop) -> Unit,
+    onNewProp: () -> Unit,
+    onTheme: (Theme) -> Unit,
+    onNewTheme: () -> Unit
+) {
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = margin, end = margin, top = 10.dp, bottom = 40.dp)
+    ) {
+        section(tr("Characters"), onAdd = onNewCharacter) {
+            items(book.cast, key = { it.id }) { person ->
+                PersonRow(person, onClick = { onCharacter(person) })
+            }
+            if (book.cast.isEmpty()) item { EmptyLine(tr("No characters yet.")) }
+        }
+        section(tr("Extras"), onAdd = onNewCharacter) {
+            items(book.extras, key = { it.id }) { person ->
+                PersonRow(person, onClick = { onCharacter(person) })
+            }
+            if (book.extras.isEmpty()) item {
+                EmptyLine("Walk-on parts, named so the prose stays consistent.")
+            }
+        }
+        section(tr("Props"), onAdd = onNewProp) {
+            items(book.props, key = { it.id }) { prop ->
+                SimpleRow(prop.name, prop.summary, prop.tint, onClick = { onProp(prop) })
+            }
+            if (book.props.isEmpty()) item { EmptyLine("The ring, the letter, the knife in the drawer.") }
+        }
+        section(tr("Themes"), onAdd = onNewTheme) {
+            items(book.themes, key = { it.id }) { theme ->
+                SimpleRow(theme.name, theme.statement, 0, onClick = { onTheme(theme) })
+            }
+            if (book.themes.isEmpty()) item { EmptyLine("What the book is arguing.") }
+        }
+        section(tr("Places"), onAdd = onNewPlace) {
+            items(book.places, key = { it.id }) { place ->
+                SimpleRow(
+                    place.name, place.summary, place.tint,
+                    detail = if (place.x >= 0f) tr("Map") else null,
+                    onClick = { onPlace(place) }
+                )
+            }
+            if (book.places.isEmpty()) item { EmptyLine("Where it happens.") }
+        }
+        item { Spacer(Modifier.height(6.dp)) }
+    }
+}
+
+private fun androidx.compose.foundation.lazy.LazyListScope.section(
+    title: String,
+    onAdd: () -> Unit,
+    body: androidx.compose.foundation.lazy.LazyListScope.() -> Unit
+) {
+    item {
+        Row(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                title.uppercase(), style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.weight(1f))
+            Box(
+                Modifier.size(26.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainer)
+                    .clickable { onAdd() },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Rounded.Add, title, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+    body()
+}
+
+@Composable
+private fun EmptyLine(text: String) {
+    Text(
+        text, style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .6f),
+        modifier = Modifier.padding(bottom = 6.dp)
+    )
+}
+
+@Composable
+private fun PersonRow(person: Character, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(bottom = 8.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .clickable { onClick() }
+            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .padding(14.dp),
+        verticalAlignment = Alignment.Top
+    ) {
+        Box(
+            Modifier.size(32.dp).clip(CircleShape).background(tintColour(person.tint, .55f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(person.name.take(1).uppercase(), style = MaterialTheme.typography.labelLarge)
+        }
+        Spacer(Modifier.size(12.dp))
+        Column {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(person.name, style = MaterialTheme.typography.titleSmall)
+                if (person.role.isNotBlank()) {
+                    Spacer(Modifier.size(8.dp))
+                    Text(
+                        person.role, style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            if (person.summary.isNotBlank()) {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    person.summary, style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SimpleRow(
+    name: String,
+    summary: String,
+    tint: Int,
+    detail: String? = null,
+    onClick: () -> Unit
+) {
+    Column(
+        Modifier.fillMaxWidth().padding(bottom = 8.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .clickable { onClick() }
+            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .padding(14.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(7.dp).clip(CircleShape).background(tintColour(tint, 1f)))
+            Spacer(Modifier.size(8.dp))
+            Text(name, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+            if (detail != null) {
+                Text(
+                    detail, style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+        if (summary.isNotBlank()) {
+            Spacer(Modifier.height(5.dp))
+            Text(
+                summary, style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+// ------------------------------------------------------------------- timeline
+
+@Composable
+private fun TimelineList(
+    model: InkModel,
+    book: Book,
+    margin: androidx.compose.ui.unit.Dp,
+    onEdit: (Event) -> Unit,
     onAdd: () -> Unit
 ) {
     LazyColumn(
@@ -653,96 +803,325 @@ private fun CharacterList(
     ) {
         item {
             Text(
-                "Every name you will forget on page 90, kept where you can reach it.",
+                "Story time, not screen time: the order things happen in the world.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(14.dp))
         }
-        items(book.characters, key = { it.id }) { person ->
-            Column(
-                Modifier.fillMaxWidth()
-                    .clip(RoundedCornerShape(20.dp))
-                    .clickable { onEdit(person) }
-                    .background(MaterialTheme.colorScheme.surfaceContainer)
-                    .padding(16.dp)
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+        itemsIndexed(book.sortedEvents, key = { _, e -> e.id }) { index, event ->
+            val events = book.sortedEvents
+            Row(Modifier.fillMaxWidth()) {
+                // the rail
+                Column(Modifier.width(26.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Box(
-                        Modifier.size(34.dp).clip(CircleShape).background(tintColour(person.tint, .55f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            person.name.take(1).uppercase(),
-                            style = MaterialTheme.typography.labelLarge
-                        )
-                    }
-                    Spacer(Modifier.size(12.dp))
-                    Column {
-                        Text(person.name, style = MaterialTheme.typography.titleSmall)
-                        if (person.role.isNotBlank()) {
-                            Text(
-                                person.role, style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                }
-                if (person.summary.isNotBlank()) {
-                    Spacer(Modifier.height(9.dp))
-                    Text(
-                        person.summary, style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        Modifier.size(9.dp).clip(CircleShape)
+                            .background(if (index == 0) Sun else MaterialTheme.colorScheme.onSurface.copy(alpha = .3f))
+                    )
+                    Box(
+                        Modifier.width(1.dp).height(if (index == events.lastIndex) 18.dp else 78.dp)
+                            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = .1f))
                     )
                 }
+                Column(
+                    Modifier.weight(1f).padding(bottom = 12.dp)
+                        .clip(RoundedCornerShape(18.dp))
+                        .clickable { onEdit(event) }
+                        .background(MaterialTheme.colorScheme.surfaceContainer)
+                        .padding(14.dp)
+                ) {
+                    if (event.whenLabel.isNotBlank()) {
+                        Text(
+                            event.whenLabel.uppercase(), style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(Modifier.height(5.dp))
+                    }
+                    Text(event.title, style = MaterialTheme.typography.titleSmall)
+                    if (event.summary.isNotBlank()) {
+                        Spacer(Modifier.height(5.dp))
+                        Text(
+                            event.summary, style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Row(Modifier.padding(top = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+                        val chapter = book.chapter(event.chapterId)
+                        if (chapter != null) {
+                            Text(
+                                chapter.title.ifBlank { tr("Untitled chapter") },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                        } else {
+                            Spacer(Modifier.weight(1f))
+                        }
+                        Text(
+                            "↑", style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (index > 0) 1f else .25f),
+                            modifier = Modifier.clickable(enabled = index > 0) {
+                                model.moveEvent(book.id, event.id, up = true)
+                            }
+                        )
+                        Spacer(Modifier.size(12.dp))
+                        Text(
+                            "↓", style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(
+                                alpha = if (index < events.lastIndex) 1f else .25f
+                            ),
+                            modifier = Modifier.clickable(enabled = index < events.lastIndex) {
+                                model.moveEvent(book.id, event.id, up = false)
+                            }
+                        )
+                    }
+                }
             }
-            Spacer(Modifier.height(10.dp))
         }
         item {
             Spacer(Modifier.height(4.dp))
-            PillButton(tr("New character"), onAdd, Icons.Rounded.Add)
+            PillButton(tr("Add event"), onAdd, Icons.Rounded.Add)
         }
     }
 }
 
+// ----------------------------------------------------------------------- plot
+
+/**
+ * The roadmap of the book: tension across the chapters, then each chapter's own line
+ * so the arc and the outline are one screen instead of two.
+ */
 @Composable
-private fun PlaceList(
+private fun PlotView(
     model: InkModel,
     book: Book,
     margin: androidx.compose.ui.unit.Dp,
-    onEdit: (Place) -> Unit,
-    onAdd: () -> Unit
+    onEditSynopsis: (Chapter) -> Unit,
+    onOpen: (Chapter) -> Unit
 ) {
+    val ink = MaterialTheme.colorScheme.onSurface
+    val arc = book.plotArc
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = margin, end = margin, top = 10.dp, bottom = 40.dp)
     ) {
-        items(book.places, key = { it.id }) { place ->
+        item {
+            Text(
+                tr("Plot arc").uppercase(), style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(8.dp))
             Column(
-                Modifier.fillMaxWidth()
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
+                    .background(MaterialTheme.colorScheme.surfaceContainer).padding(12.dp)
+            ) {
+                if (arc.size < 2) {
+                    Text(
+                        "Two chapters and a tension each, and this draws itself.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                } else {
+                    Canvas(Modifier.fillMaxWidth().height(104.dp)) {
+                        val stepX = size.width / (arc.size - 1)
+                        val top = 8.dp.toPx()
+                        val bottom = size.height - 8.dp.toPx()
+                        fun y(value: Int) = bottom - ((value - 1) / 4f) * (bottom - top)
+                        for (i in 0 until arc.size - 1) {
+                            drawLine(
+                                color = ink.copy(alpha = .25f),
+                                start = Offset(stepX * i, bottom),
+                                end = Offset(stepX * (i + 1), bottom),
+                                strokeWidth = 1f
+                            )
+                            drawLine(
+                                color = ink,
+                                start = Offset(stepX * i, y(arc[i])),
+                                end = Offset(stepX * (i + 1), y(arc[i + 1])),
+                                strokeWidth = 2.5.dp.toPx(),
+                                cap = StrokeCap.Round
+                            )
+                        }
+                        arc.forEachIndexed { i, value ->
+                            drawCircle(color = ink, radius = 3.5.dp.toPx(), center = Offset(stepX * i, y(value)))
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("1 calm", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("5 peak", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+        }
+        items(book.sorted, key = { it.id }) { chapter ->
+            Column(
+                Modifier.fillMaxWidth().padding(bottom = 10.dp)
                     .clip(RoundedCornerShape(20.dp))
-                    .clickable { onEdit(place) }
                     .background(MaterialTheme.colorScheme.surfaceContainer)
-                    .padding(16.dp)
+                    .padding(15.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(7.dp).clip(CircleShape).background(tintColour(place.tint, 1f)))
-                    Spacer(Modifier.size(8.dp))
-                    Text(place.name, style = MaterialTheme.typography.titleSmall)
-                }
-                if (place.summary.isNotBlank()) {
-                    Spacer(Modifier.height(6.dp))
                     Text(
-                        place.summary, style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        chapter.title.ifBlank { tr("Untitled chapter") },
+                        style = MaterialTheme.typography.titleSmall, maxLines = 1,
+                        overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)
+                    )
+                    StatusChip(chapter.status)
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    chapter.synopsis.ifBlank { tr("What happens in this chapter?") },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (chapter.synopsis.isBlank())
+                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .55f)
+                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.clickable { onEditSynopsis(chapter) }
+                )
+                Spacer(Modifier.height(12.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    // five steps of tension, tapped straight onto the arc
+                    (1..5).forEach { step ->
+                        val on = step <= chapter.tension
+                        Box(
+                            Modifier.padding(end = 6.dp).width(26.dp).height(7.dp)
+                                .clip(RoundedCornerShape(4.dp))
+                                .background(if (on) ink.copy(alpha = .75f) else ink.copy(alpha = .12f))
+                                .clickable { model.setTension(book.id, chapter.id, if (chapter.tension == step) 0 else step) }
+                        )
+                    }
+                    Spacer(Modifier.weight(1f))
+                    Text(
+                        tr("Open"), style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.clickable { onOpen(chapter) }
                     )
                 }
             }
-            Spacer(Modifier.height(10.dp))
         }
-        item {
-            Spacer(Modifier.height(4.dp))
-            PillButton(tr("New place"), onAdd, Icons.Rounded.Add)
+    }
+}
+
+// ------------------------------------------------------------------------ map
+
+@Composable
+private fun MapView(
+    model: InkModel,
+    book: Book,
+    margin: androidx.compose.ui.unit.Dp,
+    onEditPlace: (Place) -> Unit,
+    onNewPlace: () -> Unit
+) {
+    val places = book.placedPlaces
+    var dragId by remember { mutableStateOf<String?>(null) }
+    var drag by remember { mutableStateOf(Offset.Zero) }
+
+    Column(Modifier.fillMaxSize().padding(horizontal = margin)) {
+        Spacer(Modifier.height(10.dp))
+        Text(
+            if (places.isEmpty()) "Add a place and drop it on the map."
+            else tr("Drag a pin to place it."),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.height(12.dp))
+        BoxWithConstraints(
+            Modifier.fillMaxWidth().weight(1f)
+                .clip(RoundedCornerShape(24.dp))
+                .background(MaterialTheme.colorScheme.surfaceContainer)
+                .pointerInput(places) {
+                    detectDragGestures(
+                        onDragStart = { start ->
+                            val hit = places.minByOrNull { place ->
+                                val dx = place.x * size.width - start.x
+                                val dy = place.y * size.height - start.y
+                                dx * dx + dy * dy
+                            }
+                            if (hit != null) {
+                                val dx = hit.x * size.width - start.x
+                                val dy = hit.y * size.height - start.y
+                                if (dx * dx + dy * dy < (140f * 140f)) {
+                                    dragId = hit.id
+                                    drag = Offset(hit.x, hit.y)
+                                }
+                            }
+                        },
+                        onDrag = { change, amount ->
+                            if (dragId != null) {
+                                change.consume()
+                                drag = Offset(
+                                    drag.x + amount.x / size.width,
+                                    drag.y + amount.y / size.height
+                                )
+                            }
+                        },
+                        onDragEnd = {
+                            dragId?.let { id ->
+                                model.placeOnMap(
+                                    book.id, id,
+                                    drag.x.coerceIn(.08f, .92f),
+                                    drag.y.coerceIn(.06f, .94f)
+                                )
+                            }
+                            dragId = null
+                        },
+                        onDragCancel = { dragId = null }
+                    )
+                }
+        ) {
+            val w = maxWidth
+            val h = maxHeight
+            // a faint grid, so the pin positions read as a map and not as scatter
+            repeat(4) { i ->
+                Box(
+                    Modifier.offset(y = h * (i + 1) / 5f).fillMaxWidth().height(1.dp)
+                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = .05f))
+                )
+            }
+            repeat(3) { i ->
+                Box(
+                    Modifier.offset(x = w * (i + 1) / 4f).width(1.dp).height(h)
+                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = .05f))
+                )
+            }
+            places.forEach { place ->
+                val nx = if (place.id == dragId) drag.x else place.x
+                val ny = if (place.id == dragId) drag.y else place.y
+                Column(
+                    Modifier.width(96.dp)
+                        .offset(x = w * nx - 48.dp, y = h * ny - 18.dp)
+                        .clickable { onEditPlace(place) },
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Box(
+                        Modifier.size(if (place.id == dragId) 15.dp else 12.dp)
+                            .clip(CircleShape)
+                            .background(
+                                when (place.tint) {
+                                    1 -> Sun
+                                    2 -> Heart
+                                    else -> MaterialTheme.colorScheme.onSurface
+                                }
+                            )
+                    )
+                    Spacer(Modifier.height(5.dp))
+                    Text(
+                        place.name, style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurface, maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        Row(Modifier.fillMaxWidth().padding(bottom = 24.dp), verticalAlignment = Alignment.CenterVertically) {
+            PillButton(tr("New place"), onNewPlace, Icons.Rounded.Add)
+            Spacer(Modifier.weight(1f))
+            Text(
+                "${places.size}", style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }

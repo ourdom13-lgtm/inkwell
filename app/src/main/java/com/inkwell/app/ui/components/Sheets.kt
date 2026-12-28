@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -35,7 +36,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.inkwell.app.data.Book
+import com.inkwell.app.data.Chapter
 import com.inkwell.app.data.Character
+import com.inkwell.app.data.Event
+import com.inkwell.app.data.Prop
+import com.inkwell.app.data.Theme
 import com.inkwell.app.data.Place
 import com.inkwell.app.data.Snapshot
 import com.inkwell.app.data.Status
@@ -256,6 +261,7 @@ fun CharacterSheet(
     var summary by remember { mutableStateOf(initial?.summary ?: "") }
     var notes by remember { mutableStateOf(initial?.notes ?: "") }
     var tint by remember { mutableStateOf(initial?.tint ?: 0) }
+    var minor by remember { mutableStateOf(initial?.minor ?: false) }
     InkSheet(onDismiss) {
         SheetTitle(if (editing) tr("Character") else tr("New character"), onDismiss)
         InkField(tr("Name"), name, { name = it })
@@ -267,13 +273,15 @@ fun CharacterSheet(
         InkField(tr("One line"), summary, { summary = it }, placeholder = "What you need to remember mid-chapter", singleLine = false)
         Spacer(Modifier.height(14.dp))
         InkField("Notes", notes, { notes = it }, singleLine = false)
-        Spacer(Modifier.height(22.dp))
+        Spacer(Modifier.height(12.dp))
+        ActionRow(tr("Extra"), { minor = !minor }, detail = if (minor) "✓" else "—")
+        Spacer(Modifier.height(18.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             PillButton(tr("Save"), {
                 onSave(
                     (initial ?: Character()).copy(
                         name = name.ifBlank { "Unnamed" }, role = role, summary = summary,
-                        notes = notes, tint = tint
+                        notes = notes, tint = tint, minor = minor
                     )
                 )
             }, enabled = name.isNotBlank())
@@ -380,6 +388,137 @@ fun FindReplaceSheet(
     }
 }
 
+@Composable
+fun PropSheet(
+    initial: Prop?,
+    onDismiss: () -> Unit,
+    onSave: (Prop) -> Unit,
+    onDelete: (() -> Unit)? = null
+) {
+    var name by remember { mutableStateOf(initial?.name ?: "") }
+    var summary by remember { mutableStateOf(initial?.summary ?: "") }
+    var notes by remember { mutableStateOf(initial?.notes ?: "") }
+    var tint by remember { mutableStateOf(initial?.tint ?: 0) }
+    InkSheet(onDismiss) {
+        SheetTitle(if (initial != null) tr("Props") else tr("New prop"), onDismiss)
+        InkField(tr("Name"), name, { name = it })
+        Spacer(Modifier.height(14.dp))
+        InkField(tr("One line"), summary, { summary = it }, singleLine = false)
+        Spacer(Modifier.height(14.dp))
+        TintPicker(tint, { tint = it })
+        Spacer(Modifier.height(14.dp))
+        InkField("Notes", notes, { notes = it }, singleLine = false)
+        Spacer(Modifier.height(22.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            PillButton(tr("Save"), {
+                onSave(
+                    (initial ?: Prop()).copy(
+                        name = name.ifBlank { "Unnamed" }, summary = summary, notes = notes, tint = tint
+                    )
+                )
+            }, enabled = name.isNotBlank())
+            if (onDelete != null) {
+                PillButton(tr("Delete"), onDelete, tint = MaterialTheme.colorScheme.error)
+            }
+        }
+    }
+}
+
+@Composable
+fun ThemeSheet(
+    initial: Theme?,
+    onDismiss: () -> Unit,
+    onSave: (Theme) -> Unit,
+    onDelete: (() -> Unit)? = null
+) {
+    var name by remember { mutableStateOf(initial?.name ?: "") }
+    var statement by remember { mutableStateOf(initial?.statement ?: "") }
+    var notes by remember { mutableStateOf(initial?.notes ?: "") }
+    InkSheet(onDismiss) {
+        SheetTitle(if (initial != null) tr("Themes") else tr("New theme"), onDismiss)
+        InkField(tr("Name"), name, { name = it }, placeholder = "Inheritance, grief, the sea…")
+        Spacer(Modifier.height(14.dp))
+        InkField(tr("Statement"), statement, { statement = it }, singleLine = false)
+        Spacer(Modifier.height(14.dp))
+        InkField("Notes", notes, { notes = it }, singleLine = false)
+        Spacer(Modifier.height(22.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            PillButton(tr("Save"), {
+                onSave((initial ?: Theme()).copy(name = name.ifBlank { "Untitled" }, statement = statement, notes = notes))
+            }, enabled = name.isNotBlank())
+            if (onDelete != null) {
+                PillButton(tr("Delete"), onDelete, tint = MaterialTheme.colorScheme.error)
+            }
+        }
+    }
+}
+
+@Composable
+fun EventSheet(
+    initial: Event?,
+    chapters: List<Chapter>,
+    onDismiss: () -> Unit,
+    onSave: (Event) -> Unit,
+    onDelete: (() -> Unit)? = null
+) {
+    var title by remember { mutableStateOf(initial?.title ?: "") }
+    var whenLabel by remember { mutableStateOf(initial?.whenLabel ?: "") }
+    var summary by remember { mutableStateOf(initial?.summary ?: "") }
+    var chapterId by remember { mutableStateOf(initial?.chapterId ?: "") }
+    InkSheet(onDismiss) {
+        SheetTitle(if (initial != null) tr("Events") else tr("Add event"), onDismiss)
+        InkField(tr("Name"), title, { title = it })
+        Spacer(Modifier.height(14.dp))
+        InkField(tr("When"), whenLabel, { whenLabel = it }, placeholder = "Day three, before dawn")
+        Spacer(Modifier.height(14.dp))
+        InkField(tr("One line"), summary, { summary = it }, singleLine = false)
+        Spacer(Modifier.height(16.dp))
+        // Which chapter it belongs to, kept to numbers so the row of chips stays short.
+        Text(
+            tr("Chapter"), style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.height(8.dp))
+        Row(
+            Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            listOf("" to "—").plus(chapters.sortedBy { it.order }.map { it.id to "" }).forEachIndexed { index, (id, _) ->
+                val on = chapterId == id
+                Box(
+                    Modifier.clip(CircleShape)
+                        .background(
+                            if (on) MaterialTheme.colorScheme.onSurface
+                            else MaterialTheme.colorScheme.surfaceContainerHighest
+                        )
+                        .clickable { chapterId = id }
+                        .padding(horizontal = 14.dp, vertical = 8.dp)
+                ) {
+                    Text(
+                        if (id.isEmpty()) "—" else "${index}",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (on) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurface
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(22.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            PillButton(tr("Save"), {
+                onSave(
+                    (initial ?: Event()).copy(
+                        title = title.ifBlank { "Untitled event" }, whenLabel = whenLabel,
+                        summary = summary, chapterId = chapterId
+                    )
+                )
+            }, enabled = title.isNotBlank())
+            if (onDelete != null) {
+                PillButton(tr("Delete"), onDelete, tint = MaterialTheme.colorScheme.error)
+            }
+        }
+    }
+}
+
 /** What the writer needs mid-chapter: the cast, one line each, without leaving. */
 @Composable
 fun CastSheet(book: Book, onDismiss: () -> Unit) {
@@ -391,7 +530,7 @@ fun CastSheet(book: Book, onDismiss: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-        book.characters.forEach { person ->
+        book.cast.forEach { person ->
             Column(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(person.name, style = MaterialTheme.typography.bodyLarge)

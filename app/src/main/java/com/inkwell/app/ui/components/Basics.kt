@@ -1,6 +1,8 @@
 package com.inkwell.app.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -121,7 +123,7 @@ fun CircleAction(
     }
 }
 
-/** A three-or-four way switch, used for the book's tabs. */
+/** The book's switch. Scrolls once there are more sections than fit. */
 @Composable
 fun Segmented(
     options: List<String>,
@@ -129,19 +131,24 @@ fun Segmented(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val scrolls = options.size > 4
+    val state = rememberScrollState()
     Row(
         modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
             .background(MaterialTheme.colorScheme.surfaceContainer)
+            .then(if (scrolls) Modifier.horizontalScroll(state) else Modifier)
             .padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(3.dp)
     ) {
         options.forEachIndexed { index, label ->
             val on = index == selected
             Box(
-                Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
+                Modifier.then(if (scrolls) Modifier else Modifier.weight(1f))
+                    .clip(RoundedCornerShape(12.dp))
                     .background(if (on) Sun else Color.Transparent)
                     .clickable { onSelect(index) }
-                    .padding(vertical = 9.dp),
+                    .padding(horizontal = if (scrolls) 16.dp else 0.dp, vertical = 9.dp)
+                    .then(if (scrolls) Modifier else Modifier.fillMaxWidth()),
                 contentAlignment = Alignment.Center
             ) {
                 Text(

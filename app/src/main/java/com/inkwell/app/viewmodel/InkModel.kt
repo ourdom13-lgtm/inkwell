@@ -5,6 +5,9 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.inkwell.app.data.Book
 import com.inkwell.app.data.Character
+import com.inkwell.app.data.Event
+import com.inkwell.app.data.Prop
+import com.inkwell.app.data.Theme
 import com.inkwell.app.data.Place
 import com.inkwell.app.data.Status
 import com.inkwell.app.data.Chapter
@@ -175,6 +178,68 @@ class InkModel(app: Application) : AndroidViewModel(app) {
 
     fun setPlaceTint(bookId: String, id: String, tint: Int) = mutateBook(bookId) { book ->
         book.copy(places = book.places.map { if (it.id == id) it.copy(tint = tint) else it })
+    }
+
+    fun saveProp(bookId: String, prop: Prop) = mutateBook(bookId) { book ->
+        val exists = book.props.any { it.id == prop.id }
+        book.copy(props = if (exists) book.props.map { if (it.id == prop.id) prop else it } else book.props + prop)
+    }
+
+    fun deleteProp(bookId: String, id: String) = mutateBook(bookId) { book ->
+        book.copy(props = book.props.filterNot { it.id == id })
+    }
+
+    fun saveTheme(bookId: String, theme: Theme) = mutateBook(bookId) { book ->
+        val exists = book.themes.any { it.id == theme.id }
+        book.copy(themes = if (exists) book.themes.map { if (it.id == theme.id) theme else it } else book.themes + theme)
+    }
+
+    fun deleteTheme(bookId: String, id: String) = mutateBook(bookId) { book ->
+        book.copy(themes = book.themes.filterNot { it.id == id })
+    }
+
+    // --------------------------------------------------------------- timeline
+
+    fun saveEvent(bookId: String, event: Event) = mutateBook(bookId) { book ->
+        val exists = book.events.any { it.id == event.id }
+        book.copy(
+            events = if (exists) book.events.map { if (it.id == event.id) event else it }
+            else book.events + event.copy(order = book.events.size)
+        )
+    }
+
+    fun deleteEvent(bookId: String, id: String) = mutateBook(bookId) { book ->
+        book.copy(events = book.events.filterNot { it.id == id })
+    }
+
+    /** Move an event one place earlier or later in story time. */
+    fun moveEvent(bookId: String, id: String, up: Boolean) = mutateBook(bookId) { book ->
+        val ordered = book.events.sortedBy { it.order }.toMutableList()
+        val at = ordered.indexOfFirst { it.id == id }
+        val to = if (up) at - 1 else at + 1
+        if (at < 0 || to !in ordered.indices) book
+        else {
+            ordered.add(to, ordered.removeAt(at))
+            book.copy(events = ordered.mapIndexed { index, event -> event.copy(order = index) })
+        }
+    }
+
+    // ------------------------------------------------------------ plot and map
+
+    fun setTension(bookId: String, chapterId: String, tension: Int) = mutateBook(bookId) { book ->
+        book.copy(chapters = book.chapters.map {
+            if (it.id == chapterId) it.copy(tension = tension) else it
+        })
+    }
+
+    fun placeOnMap(bookId: String, placeId: String, x: Float, y: Float) = mutateBook(bookId) { book ->
+        book.copy(places = book.places.map {
+            if (it.id == placeId) it.copy(x = x, y = y) else it
+        })
+    }
+
+    fun setMinor(bookId: String, id: String, minor: Boolean) = mutateBook(bookId) { book ->
+        book.copy(characters = book.characters.map { if (it.id == id) it.copy(minor = minor) else it })
     }
 
     // ------------------------------------------------------------- structure

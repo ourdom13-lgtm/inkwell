@@ -158,7 +158,7 @@ private fun Inkwell(model: InkModel, dirty: Boolean) {
             val id = entry.toRoute<BookRoute>().id
             val book = ink.book(id) ?: return@composable
             TrackSmoothness("book")
-            CompositionLocalProvider(LocalNoteMotion provides NoteMotion(shared, entry)) {
+            CompositionLocalProvider(LocalNoteMotion provides NoteMotion(shared, this)) {
             EdgeBack(onBack = { nav.popBackStack() }) {
                 BookScreen(
                     model = model,
@@ -184,7 +184,7 @@ private fun Inkwell(model: InkModel, dirty: Boolean) {
             val book = ink.book(route.bookId) ?: return@composable
             val chapter = book.chapter(route.chapterId) ?: return@composable
             TrackSmoothness("write")
-            CompositionLocalProvider(LocalNoteMotion provides NoteMotion(shared, entry)) {
+            CompositionLocalProvider(LocalNoteMotion provides NoteMotion(shared, this)) {
             WriteScreen(
                 model = model,
                 book = book,

@@ -47,6 +47,7 @@ import com.inkwell.app.ui.components.PillButton
 import com.inkwell.app.ui.components.WordBar
 import com.inkwell.app.ui.components.pageMargin
 import com.inkwell.app.ui.theme.Calm
+import com.inkwell.app.ui.theme.LocalDark
 import com.inkwell.app.ui.theme.Sun
 import com.inkwell.app.ui.theme.bouncy
 import com.inkwell.app.ui.theme.calmFade
@@ -204,22 +205,42 @@ private fun BookCard(book: Book, index: Int, onClick: () -> Unit) {
 @Composable
 private fun BookSpine(book: Book) {
     val letter = book.title.trim().take(1).uppercase().ifBlank { "·" }
+    // A strip of paper in daylight, a strip of the same card holder at night: a white
+    // overlay on a dark card is a hole, not a spine.
+    val strip = if (LocalDark.current) Color.White.copy(alpha = .07f) else Color.White.copy(alpha = .55f)
     Box(
         Modifier.size(width = 46.dp, height = 62.dp).clip(RoundedCornerShape(8.dp))
-            .background(Color.White.copy(alpha = .55f)),
+            .background(strip),
         contentAlignment = Alignment.Center
     ) {
-        Text(letter, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface.copy(alpha = .65f))
+        Text(
+            letter, style = MaterialTheme.typography.titleLarge,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = .65f)
+        )
     }
 }
 
-private val bookTints = listOf(
+/**
+ * The same eight bookshelf colours in two lights. The pastel set only works on paper:
+ * in the dark theme its cards stayed light while the text turned near-white, which is
+ * white on pale yellow. The dark set is the same hues taken down to where light text
+ * belongs on them.
+ */
+private val bookTintsLight = listOf(
     Color(0xFFFFF0C4), Color(0xFFDDF3E4), Color(0xFFFCDCDA), Color(0xFFE7E0FE),
     Color(0xFFD9ECFF), Color(0xFFFDE3CE), Color(0xFFE8F5C8), Color(0xFFF3EADB)
 )
 
-private fun bookTint(id: String): Color =
-    bookTints[id.hashCode().absoluteValue % bookTints.size]
+private val bookTintsDark = listOf(
+    Color(0xFF3A3218), Color(0xFF1D332A), Color(0xFF3A2224), Color(0xFF2A2440),
+    Color(0xFF1E2E3D), Color(0xFF3A2A1B), Color(0xFF2B3520), Color(0xFF322C22)
+)
+
+@Composable
+private fun bookTint(id: String): Color {
+    val palette = if (LocalDark.current) bookTintsDark else bookTintsLight
+    return palette[id.hashCode().absoluteValue % palette.size]
+}
 
 private val Int.absoluteValue: Int get() = if (this < 0) -this else this
 

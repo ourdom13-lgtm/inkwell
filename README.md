@@ -35,6 +35,11 @@ keep-awake and auto-hiding toolbar change writing behaviour; backups are one JSO
 you can restore on another phone; reduce motion can override the system. Nothing in
 settings is decorative.
 
+## Version numbers
+
+`MAJOR.MINOR.PATCH` — major for a change to the app itself, minor for features,
+patch for fixes only. See [VERSIONING.md](VERSIONING.md).
+
 ## Design notes
 
 - **Chapters, not documents.** The chapter is the unit a novel is written in.

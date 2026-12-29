@@ -1,0 +1,248 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+/*__FONTS__*/
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#EDE7D9;font-family:"DM Sans",system-ui,sans-serif;padding:38px;
+  width:1320px;-webkit-font-smoothing:antialiased}
+h1{font-size:22px;color:#1C1C1E;margin-bottom:4px}
+p.sub{font-size:13px;color:#8A857A;margin-bottom:26px}
+.row{display:flex;gap:26px;align-items:flex-start}
+.phone{width:396px;height:858px;background:#FFFDF7;border-radius:34px;overflow:hidden;
+  position:relative;border:1px solid rgba(28,28,30,.12);display:flex;flex-direction:column}
+.label{font-size:12px;font-weight:700;letter-spacing:1.6px;color:#8A857A;
+  text-transform:uppercase;margin-bottom:10px}
+.col{width:396px}
+.serif{font-family:"Koh Santepheap",serif}
+/* library */
+.pad{padding:0 20px}
+.head{margin-top:26px;display:flex;align-items:flex-start}
+.brand{font-size:30px;font-weight:800;letter-spacing:-1px}
+.sub2{font-size:12px;color:#8A857A;margin-top:5px}
+.gear{width:38px;height:38px;border-radius:19px;background:#F3EDDF;display:flex;
+  align-items:center;justify-content:center;font-size:15px;color:#6E6A5E}
+.card{margin-top:16px;border-radius:26px;padding:18px;display:flex;gap:14px;align-items:center}
+.spine{width:44px;height:60px;border-radius:8px;background:rgba(255,255,255,.6);
+  display:flex;align-items:center;justify-content:center;font-size:20px;color:rgba(28,28,30,.55);
+  font-weight:700}
+.ttl{font-size:15px;font-weight:700;color:#242320}
+.meta{font-size:11.5px;color:#6E6A5E;margin-top:4px}
+.bar{height:5px;border-radius:3px;background:rgba(28,28,30,.10);margin-top:9px;overflow:hidden}
+.bar i{display:block;height:100%;background:#FFDC49;border-radius:3px}
+.pct{font-size:10.5px;color:#6E6A5E;margin-top:5px}
+.fab{position:absolute;right:22px;bottom:24px;width:58px;height:58px;border-radius:29px;
+  background:#FFDC49;display:flex;align-items:center;justify-content:center;font-size:24px;color:#3B3524}
+/* book */
+.bhead{display:flex;align-items:center;gap:10px;margin-top:22px;padding:0 12px}
+.back{font-size:20px;color:#242320}
+.ytitle{font-size:17px;font-weight:700}
+.yauthor{font-size:11px;color:#8A857A;margin-top:2px}
+.chap{margin:11px 20px 0;border-radius:18px;background:#F4EFE3;padding:12px 14px;
+  display:flex;align-items:center;gap:12px}
+.idx{font-size:10.5px;color:#8A857A;width:18px}
+.ct{font-size:14px;font-weight:600;color:#242320}
+.cm{font-size:11px;color:#8A857A;margin-top:2px}
+/* writing */
+.wtop{display:flex;align-items:center;padding:14px 12px;gap:8px}
+.wbook{font-size:10px;color:#8A857A;letter-spacing:.4px}
+.wsave{font-size:10px;color:#A39D90}
+.wbody{flex:1;padding:14px 26px}
+.wtitle{font-size:22px;color:#242320;line-height:1.35}
+.wtext{font-size:15.5px;line-height:1.75;color:#33322D;margin-top:14px}
+.wtext p{margin-bottom:13px}
+.wfoot{display:flex;align-items:center;gap:12px;padding:12px 24px;
+  border-top:1px solid rgba(28,28,30,.06)}
+.wc{font-size:12px;color:#6E6A5E}
+.wplus{font-size:12px;color:#242320;font-weight:700}
+.wread{font-size:10.5px;color:#A39D90;margin-left:auto}
+/* status + outline + cast */
+.sec{font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:#8A857A;font-weight:700;
+  margin:20px 20px 9px}
+.lbl{font-size:12.5px;color:#242320;margin:0 20px 7px}
+.choice{display:flex;gap:4px;background:#F4EFE3;border-radius:16px;padding:5px;margin:0 20px}
+.choice div{flex:1;text-align:center;font-size:10.5px;font-weight:600;color:#6E6A5E;padding:10px 2px;
+  border-radius:12px;line-height:1.2}
+.choice div.on{background:#FFDC49;color:#3B3524}
+.preview{margin:10px 20px 0;border-radius:16px;background:#F4EFE3;padding:15px;
+  font-size:16px;line-height:1.55;color:#1C1C1E}
+.field{margin:0 20px;border-radius:16px;background:#F4EFE3;padding:13px 15px;display:flex;
+  align-items:center;justify-content:space-between}
+.field span{font-size:12px;color:#6E6A5E}
+.field b{font-size:14px;color:#242320;font-weight:600}
+.tog{margin:0 20px 8px;border-radius:16px;background:#F4EFE3;padding:12px 14px;display:flex;
+  gap:12px;align-items:center}
+.tog .tt{font-size:12.5px;color:#242320;font-weight:600}
+.tog .td{font-size:10.5px;color:#8A857A;margin-top:3px;line-height:1.4}
+.sw{width:40px;height:24px;border-radius:12px;position:relative;flex:none}
+.sw.on{background:#FFDC49}
+.sw.off{background:rgba(28,28,30,.15)}
+.sw i{position:absolute;top:2px;width:20px;height:20px;border-radius:10px;background:#FFFDF7;
+  box-shadow:0 1px 2px rgba(0,0,0,.15)}
+.sw.on i{right:2px}
+.sw.off i{left:2px}
+.act{margin:0 20px 8px;border-radius:16px;background:#F4EFE3;padding:13px 15px;display:flex;
+  gap:10px;align-items:center}
+.act .at{font-size:12.5px;color:#242320;font-weight:600}
+.act .ad{font-size:10.5px;color:#8A857A;margin-top:3px;line-height:1.4}
+.act .ar{margin-left:auto;color:rgba(28,28,30,.35);font-size:13px}
+.act.danger .at{color:#EB606B}
+.sum{font-size:11px;color:#8A857A;margin:0 20px 11px}
+
+.relwrap{margin:10px 20px 0;border-radius:20px;background:#F4EFE3;position:relative;height:360px}
+.node{position:absolute;width:104px;text-align:center;transform:translateX(-50%)}
+.face{width:42px;height:42px;border-radius:21px;background:rgba(255,220,73,.85);margin:0 auto;
+  display:flex;align-items:center;justify-content:center;font-weight:700;font-size:15px;color:#3B3524}
+.face.extra{background:#FFFDF7}
+.nname{font-size:11px;font-weight:700;color:#242320;margin-top:5px}
+.nrole{font-size:9.5px;color:#8A857A}
+.elabel{position:absolute;font-size:9px;color:#6E6A5E;background:#F4EFE3;padding:0 4px;
+  transform:translate(-50%,-50%);white-space:nowrap}
+.rlist{margin:16px 20px 0}
+.rrow{border-radius:14px;background:#F4EFE3;padding:11px 13px;margin-bottom:8px}
+.rkind{font-size:9px;letter-spacing:.08em;text-transform:uppercase;color:#8A857A;font-weight:700}
+.rpair{font-size:12.5px;color:#242320;margin-top:3px}
+
+.bible-h{display:flex;align-items:center;margin:15px 20px 8px;font-size:9.5px;
+  letter-spacing:.09em;color:#8A857A;text-transform:uppercase;font-weight:700}
+.plus{width:22px;height:22px;border-radius:11px;background:#F4EFE3;color:#6E6A5E;
+  display:flex;align-items:center;justify-content:center;font-size:13px;margin-left:auto}
+.brow{margin:0 20px 8px;border-radius:16px;background:#F4EFE3;padding:12px 13px;
+  display:flex;gap:9px;align-items:flex-start}
+.bdot{width:7px;height:7px;border-radius:4px;margin-top:5px;flex:none}
+.bname{font-size:12.5px;font-weight:700;color:#242320}
+.bsub{font-size:11px;color:#6E6A5E;line-height:1.45;margin-top:3px}
+.av{width:28px;height:28px;border-radius:14px;display:flex;align-items:center;
+  justify-content:center;font-weight:700;font-size:12px;color:#3B3524;flex:none}
+.tl{display:flex;gap:10px;margin:0 20px}
+.rail{width:20px;display:flex;flex-direction:column;align-items:center;flex:none}
+.rdot{width:8px;height:8px;border-radius:4px;background:rgba(28,28,30,.3);flex:none}
+.rdot.first{background:#FFDC49}
+.rline{width:1px;flex:1;background:rgba(28,28,30,.1);min-height:56px}
+.tcard{flex:1;border-radius:16px;background:#F4EFE3;padding:12px 13px;margin-bottom:10px}
+.twhen{font-size:9px;letter-spacing:.08em;color:#8A857A;text-transform:uppercase;font-weight:700}
+.ttitle{font-size:12.5px;font-weight:700;color:#242320;margin-top:4px}
+.tsub{font-size:11px;color:#6E6A5E;line-height:1.45;margin-top:3px}
+.tchap{font-size:9.5px;color:#A39D90;margin-top:7px}
+.arc{margin:0 20px;border-radius:16px;background:#F4EFE3;padding:12px}
+.arcrow{display:flex;justify-content:space-between;font-size:9px;color:#8A857A;margin-top:4px}
+.tbars{display:flex;gap:4px;margin-top:9px;align-items:center}
+.tbar{width:20px;height:6px;border-radius:3px;background:rgba(28,28,30,.12)}
+.tbar.on{background:rgba(28,28,30,.75)}
+.mapbox{margin:10px 20px 0;border-radius:20px;background:#F4EFE3;height:300px;position:relative;
+  background-image:linear-gradient(rgba(28,28,30,.05) 1px,transparent 1px),
+  linear-gradient(90deg,rgba(28,28,30,.05) 1px,transparent 1px);
+  background-size:100% 20%, 25% 100%}
+.pin{position:absolute;width:92px;text-align:center;transform:translate(-50%,0)}
+.pindot{width:11px;height:11px;border-radius:6px;background:#1C1C1E;margin:0 auto}
+.pinlbl{font-size:10px;color:#242320;margin-top:5px}
+
+.syn{margin:10px 20px 0;border-radius:18px;background:#F4EFE3;padding:15px}
+.syn .lbl{font-size:9.5px;letter-spacing:.09em;color:#8A857A;text-transform:uppercase;font-weight:700}
+.syn p{font-size:12px;color:#3B3833;line-height:1.55;margin:7px 0 0}
+.stats{display:flex;gap:9px;margin:12px 20px 0}
+.stat{flex:1;border-radius:16px;background:#F4EFE3;padding:12px 11px}
+.stat b{font-size:15px;font-weight:700;color:#242320;display:block}
+.stat span{font-size:9.5px;color:#8A857A;display:block;margin-top:2px}
+.cont{margin:13px 20px 0;border-radius:18px;background:#FFDC49;padding:15px}
+.cont .lbl{font-size:9.5px;letter-spacing:.09em;color:rgba(59,53,36,.72);text-transform:uppercase;font-weight:700}
+.cont b{display:block;font-size:13.5px;color:#3B3524;margin-top:6px}
+.cont span{display:block;font-size:10px;color:rgba(59,53,36,.7);margin-top:4px}
+.hdr{display:flex;margin:16px 20px 8px;font-size:9.5px;letter-spacing:.09em;
+  color:#8A857A;text-transform:uppercase;font-weight:700}
+.tdot{width:7px;height:7px;border-radius:4px;display:inline-block}
+
+.dot{width:7px;height:7px;border-radius:4px;display:inline-block;margin-right:6px;
+  vertical-align:1.5px}
+.chip{font-size:10px;color:#6E6A5E;background:#FFFDF7;border-radius:12px;padding:3px 9px}
+.seg{display:flex;background:#F4EFE3;border-radius:14px;padding:4px;gap:3px;margin:0 20px}
+.seg div{flex:1;text-align:center;font-size:11.5px;font-weight:600;color:#6E6A5E;
+  padding:8px 0;border-radius:11px}
+.seg div.on{background:#FFDC49;color:#3B3524}
+.ocard{margin:10px 20px 0;border-radius:18px;background:#F4EFE3;padding:14px}
+.orow{display:flex;align-items:center;gap:9px}
+.onum{font-size:10px;color:#8A857A}
+.otitle{font-size:13.5px;font-weight:700;color:#242320;flex:1}
+.osyn{font-size:12px;color:#6E6A5E;line-height:1.5;margin-top:7px}
+.ometa{font-size:10.5px;color:#8A857A;margin-top:8px;display:flex;gap:8px}
+.ometa b{color:#242320}
+.person{margin:10px 20px 0;border-radius:18px;background:#F4EFE3;padding:14px;
+  display:flex;gap:11px;align-items:flex-start}
+.avatar{width:34px;height:34px;border-radius:17px;background:rgba(255,220,73,.55);
+  display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;color:#3B3524}
+.pname{font-size:13.5px;font-weight:700;color:#242320}
+.prole{font-size:10.5px;color:#8A857A;margin-top:1px}
+.psum{font-size:11.5px;color:#6E6A5E;line-height:1.5;margin-top:6px}
+</style>
+</head>
+<body>
+<h1>Inkwell 1.2 — settings worth opening</h1>
+<p class="sub">Fourteen controls, every one of them doing something.</p>
+<div class="row">
+  <div class="col">
+    <div class="label">Settings · writing</div>
+    <div class="phone">
+      <div class="bhead"><div class="back">←</div>
+        <div style="flex:1"><div class="ytitle">Settings</div></div></div>
+      <div class="sec">Writing</div>
+      <div class="lbl">Text size</div>
+      <div class="choice"><div>Small</div><div class="on">Default</div><div>Large</div><div>Larger</div></div>
+      <div class="lbl" style="margin-top:14px">Line spacing</div>
+      <div class="choice"><div>Tight</div><div class="on">Normal</div><div>Airy</div></div>
+      <div class="preview">The bus left before the market woke.</div>
+      <div style="height:16px"></div>
+      <div class="field"><span>Daily goal</span><b>500</b></div>
+      <div style="height:16px"></div>
+      <div class="lbl">Auto-snapshot</div>
+      <div class="choice"><div>Off</div><div class="on">10 min</div><div>30 min</div><div>60 min</div></div>
+      <div style="height:14px"></div>
+      <div class="tog"><div style="flex:1"><div class="tt">Keep the screen awake</div>
+        <div class="td">While a chapter is open, so the page does not dim mid-sentence.</div></div>
+        <div class="sw on"><i></i></div></div>
+      <div class="tog"><div style="flex:1"><div class="tt">Hide the toolbar while typing</div>
+        <div class="td">It comes back when you stop, or when you tap the margin.</div></div>
+        <div class="sw off"><i></i></div></div>
+    </div>
+  </div>
+
+  <div class="col">
+    <div class="label">Settings · appearance, data, about</div>
+    <div class="phone">
+      <div class="sec" style="margin-top:14px">Appearance</div>
+      <div class="lbl">Theme</div>
+      <div class="choice"><div class="on">System</div><div>Light</div><div>Dark</div></div>
+      <div class="lbl" style="margin-top:14px">Reduce motion</div>
+      <div class="choice"><div class="on">System</div><div>Always</div><div>Reduced</div></div>
+
+      <div class="sec">Language</div>
+      <div class="choice"><div class="on">System</div><div>English</div><div>ខ្មែរ</div></div>
+
+      <div class="sec">Your words</div>
+      <div class="sum">1 book · 4 chapters · 1,102 words</div>
+      <div class="act"><div style="flex:1"><div class="at">Back up everything</div>
+        <div class="ad">One file you can keep wherever you trust.</div></div><div class="ar">→</div></div>
+      <div class="act"><div style="flex:1"><div class="at">Restore from a backup</div>
+        <div class="ad">Replaces the library with the file you pick.</div></div><div class="ar">→</div></div>
+      <div class="act"><div style="flex:1"><div class="at">Clear snapshots</div>
+        <div class="ad">Keeps your text; loses the older versions of it.</div></div><div class="ar">→</div></div>
+      <div class="act danger"><div style="flex:1"><div class="at">Delete every book</div>
+        <div class="ad">Not recoverable. Take a backup first.</div></div><div class="ar">→</div></div>
+
+      <div class="sec">About</div>
+      <div class="act"><div style="flex:1"><div class="at">What's new</div>
+        <div class="ad">Inkwell 1.2.0</div></div><div class="ar">→</div></div>
+      <div class="act"><div style="flex:1"><div class="at">Privacy</div>
+        <div class="ad">Offline. No account.</div></div><div class="ar">→</div></div>
+      <div class="act"><div style="flex:1"><div class="at">Licences</div>
+        <div class="ad">Koh Santepheap · DM Sans · Compose</div></div><div class="ar">→</div></div>
+      <div class="act"><div style="flex:1"><div class="at">Share Inkwell</div>
+        <div class="ad">Tell another writer.</div></div><div class="ar">→</div></div>
+      <div class="act"><div style="flex:1"><div class="at">Open source</div>
+        <div class="ad">github.com/ourdom13-lgtm/inkwell</div></div><div class="ar">→</div></div>
+      <div style="margin:10px 20px 20px;font-size:9.5px;color:#A39D90">
+        Inkwell 1.2.0 · made to be read back</div>
+    </div>
+  </div>
+</div>
+</body></html>

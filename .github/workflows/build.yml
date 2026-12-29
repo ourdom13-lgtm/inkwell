@@ -77,5 +77,19 @@ jobs:
         with:
           files: dist/*.apk
           body: |
-            Debug build of Inkwell ${{ env.APP_VERSION_NAME }}.
-            Install it on a device to try the writing app; it is not signed for the Play Store yet.
+            **Inkwell** — a quiet writing app for novels, in Khmer and English.
+
+            Every story starts with one chapter. Inkwell keeps the chapters, the people,
+            the places, the timeline, the plot arc and the map in one offline place, then
+            hands you a real manuscript back as DOCX or EPUB.
+
+            - Chapters, with word counts that understand Khmer rather than counting spaces
+            - A bible for characters, extras, props, themes and places
+            - Timeline, plot arc and a map of your world
+            - A family tree with labelled relationships
+            - Export .docx, .epub, .txt and .md
+            - Snapshots and backups, so a bad afternoon is not a lost book
+            - No account, no server, no AI. Nothing leaves the phone.
+
+            Download the APK below and install it. It is a debug build, not signed for
+            the Play Store yet.
